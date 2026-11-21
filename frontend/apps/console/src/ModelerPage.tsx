@@ -49,7 +49,7 @@ import { AdminDepartments } from './AdminDepartments';
 import { AdminDictionaries } from './AdminDictionaries';
 import { AdminMembers } from './AdminMembers';
 import { AppCenter, type AppOpenTarget } from './AppCenter';
-import { AppIconPicker } from './appIcons';
+import { AppCreateWizard } from './AppCreateWizard';
 import { AppRuntime } from './AppRuntime';
 import { AppWorkbench } from './AppWorkbench';
 import { ComponentGallery } from './ComponentGallery';
@@ -59,6 +59,7 @@ import { ReleasePanel } from './ReleasePanel';
 import { ViewDesigner } from './ViewDesigner';
 import { scaffoldTablePage } from './pageScaffold';
 import { removeRecentApp, touchRecentApp } from './recentApps';
+import { newField, newId, newTable, now } from './schemaFactory';
 
 
 /**
@@ -150,26 +151,6 @@ const NAV_LABELS: Record<NavKey, string> = {
 /** 展示草稿操作按钮（预览迁移/迁移历史/保存草稿/发布）的导航项。 */
 const DRAFT_ACTION_KEYS = new Set<NavKey>(['home', 'model', 'form', 'view', 'page', 'release']);
 
-function newId(): string {
-  const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-  let time = Date.now();
-  let out = '';
-  for (let i = 0; i < 10; i += 1) {
-    out = alphabet.charAt(time % 32) + out;
-    time = Math.floor(time / 32);
-  }
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  for (const byte of bytes) {
-    out += alphabet.charAt(byte % 32);
-  }
-  return out;
-}
-
-function now(): string {
-  return new Date().toISOString();
-}
-
 /** 底部状态区的即时草稿体检：编码重复、空表等结构问题，不替代迁移预览。 */
 function validateDraft(app: SchemaApp): string[] {
   const issues: string[] = [];
@@ -190,122 +171,6 @@ function validateDraft(app: SchemaApp): string[] {
     if (count > 1) issues.push(`数据表编码重复：${code}`);
   }
   return issues;
-}
-
-function newTable(appId: string, code: string, displayName: string, sortOrder: number): SchemaTable {
-  const timestamp = now();
-  return {
-    id: newId(),
-    appId,
-    ownership: 'APPLICATION',
-    shareable: false,
-    storageMode: 'PHYSICAL',
-    promotedColumns: [],
-    externalRef: null,
-    code,
-    displayName,
-    description: null,
-    icon: null,
-    color: null,
-    groupCode: null,
-    sortOrder,
-    kind: 'MAIN',
-    status: 'DRAFT',
-    system: false,
-    nameFieldId: null,
-    subtitleFieldIds: [],
-    defaultSortFieldId: null,
-    defaultSortDirection: 'ASC',
-    options: {
-      softDelete: true,
-      auditEnabled: true,
-      tenantScoped: true,
-      allowImport: true,
-      allowExport: true,
-      allowBulkEdit: true,
-      allowQuickCreate: true,
-      allowAttachment: true,
-      recordTitleExpression: null,
-      defaultPageSize: 20,
-      duplicateCheckFieldIds: [],
-      ownerFieldId: null,
-      deptFieldId: null,
-      enableComments: false,
-      enableAttachmentsPanel: true,
-      enableChangeHistory: true,
-      colorRuleEnabled: false
-    },
-    fields: [],
-    indexes: [],
-    relations: [],
-    ext: {},
-    createdBy: 'console',
-    createdAt: timestamp,
-    updatedBy: 'console',
-    updatedAt: timestamp,
-    deleted: false,
-    schemaVersion: 1
-  };
-}
-
-function newField(
-  appId: string,
-  table: SchemaTable,
-  code: string,
-  displayName: string,
-  logicalType: FieldLogicalType,
-  config: FieldConfig
-): SchemaField {
-  const timestamp = now();
-  return {
-    id: newId(),
-    appId,
-    tableId: table.id,
-    code,
-    displayName,
-    description: null,
-    logicalType,
-    config,
-    constraints: {
-      required: false,
-      unique: false,
-      indexed: false,
-      searchable: true,
-      sortable: true,
-      filterable: true,
-      immutable: false,
-      caseSensitive: false,
-      trimWhitespace: true,
-      defaultValue: null,
-      defaultValueExpression: null,
-      deprecated: false,
-      deprecatedAt: null
-    },
-    ui: {
-      placeholder: null,
-      helpText: null,
-      tooltip: null,
-      prefix: null,
-      suffix: null,
-      width: null,
-      align: 'left',
-      hiddenInList: false,
-      hiddenInDetail: false,
-      readonlyInForm: false
-    },
-    status: 'DRAFT',
-    system: false,
-    nameField: table.fields.length === 0,
-    sortOrder: table.fields.length,
-    groupCode: null,
-    ext: {},
-    createdBy: 'console',
-    createdAt: timestamp,
-    updatedBy: 'console',
-    updatedAt: timestamp,
-    deleted: false,
-    schemaVersion: 1
-  };
 }
 
 interface FieldFormValues {
@@ -362,7 +227,6 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   const [preview, setPreview] = useState<MigrationPlan | null>(null);
   const [history, setHistory] = useState<MigrationRecord[] | null>(null);
 
-  const [appForm] = Form.useForm<{ displayName: string; description?: string; icon?: string }>();
   const [tableForm] = Form.useForm<{ code: string; displayName: string }>();
   const [fieldForm] = Form.useForm<FieldFormValues>();
   const selectedLogicalType = Form.useWatch('logicalType', fieldForm);
@@ -532,17 +396,14 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     }
   }
 
-  async function createApp(values: { displayName: string; description?: string; icon?: string }) {
-    try {
-      const created = await api.createApp(values);
-      setApps((previous) => [...previous, created]);
-      setAppId(created.id);
-      setAppModal(false);
-      appForm.resetFields();
-      message.success('应用已创建');
-    } catch (cause) {
-      showError(cause);
-    }
+  /** 创建向导完成（含初始化结构）后进入新应用工作台。 */
+  function appCreated(created: AppSummary) {
+    setApps((previous) => [...previous, created]);
+    setAppModal(false);
+    setAppId(created.id);
+    setSelectedKey('home');
+    touchRecentApp(created.id);
+    message.success('应用已创建');
   }
 
   async function deleteApp(id: string) {
@@ -1324,26 +1185,13 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 </div>
               )}
 
-      <ModalForm
-        title="新建应用"
+      <AppCreateWizard
         open={appModal}
-        form={appForm}
-        onSubmit={createApp}
+        apps={apps}
+        fieldTypes={fieldTypes}
         onCancel={() => setAppModal(false)}
-        okText="创建"
-        width={480}
-        initialValues={{ icon: 'AppstoreOutlined' }}
-      >
-          <Form.Item name="icon" label="应用图标">
-            <AppIconPicker />
-          </Form.Item>
-          <Form.Item name="displayName" label="应用名称" rules={[requiredRule('请输入应用名称')]}>
-            <Input placeholder="客户管理" maxLength={40} />
-          </Form.Item>
-          <Form.Item name="description" label="描述">
-            <Input.TextArea rows={3} maxLength={200} showCount placeholder="一句话说明这个应用用来做什么" />
-          </Form.Item>
-      </ModalForm>
+        onCreated={appCreated}
+      />
 
       <ModalForm
         title={tableModal?.tableId ? '重命名数据表' : '新建数据表'}
