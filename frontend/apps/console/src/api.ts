@@ -1,6 +1,6 @@
 import { createApiClient } from '@daos/sdk';
 import type { FieldConfig, FieldLogicalType, SchemaApp } from '@daos/metadata';
-import type { RelationOption, RenderNode, RenderTree } from '@daos/renderer';
+import type { RelationOption, RenderNode, RenderTree, FileReference } from '@daos/renderer';
 import type { PageLayout } from './pageLayout';
 
 const TOKEN_KEY = 'daos.token';
@@ -103,7 +103,7 @@ export interface FormSummary {
   formType: string;
 }
 
-export type { RelationOption, RenderNode, RenderTree };
+export type { RelationOption, RenderNode, RenderTree, FileReference };
 
 export interface FormRenderResult {
   formId: string;
@@ -290,6 +290,12 @@ export interface DictionarySaveBody {
   items: DictionaryItemInput[];
 }
 
+/** 签名下载链接：url 为相对路径，由客户端拼接服务地址。 */
+export interface FileDownloadLink {
+  url: string;
+  expiresAt: string;
+}
+
 export const api = {
   login: (tenantId: string, username: string, password: string) =>
     client.post<LoginResponse>('/api/auth/login', { tenantId, username, password }),
@@ -368,6 +374,13 @@ export const api = {
       `/api/apps/${appId}/tables/${encodeURIComponent(tableCode)}/records/relation-options` +
         `?field=${encodeURIComponent(fieldCode)}&keyword=${encodeURIComponent(keyword)}&limit=${limit}`
     ),
+  uploadFile: (appId: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return client.post<FileReference>(`/api/apps/${appId}/files`, body);
+  },
+  signedFileUrl: (appId: string, fileId: string) =>
+    client.post<FileDownloadLink>(`/api/apps/${appId}/files/${fileId}/signed-url`),
   views: (appId: string) => client.get<ViewSummary[]>(`/api/apps/${appId}/views`),
   view: (appId: string, viewCode: string) =>
     client.get<ViewDetail>(`/api/apps/${appId}/views/${encodeURIComponent(viewCode)}`),

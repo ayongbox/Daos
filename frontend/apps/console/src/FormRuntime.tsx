@@ -18,7 +18,16 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { EmptyState, ErrorState, SkeletonCard, SkeletonTable, tokens } from '@daos/ui';
-import { FormControl, SubformEditor, isReadonlyNode, type RelationOptionsLoader } from '@daos/renderer';
+import {
+  FormControl,
+  SubformEditor,
+  isReadonlyNode,
+  type DirectoryKind,
+  type DirectoryOptionsLoader,
+  type FileUploader,
+  type FileUrlResolver,
+  type RelationOptionsLoader
+} from '@daos/renderer';
 import { ApiError } from '@daos/sdk';
 import type {
   FormScene,
@@ -206,10 +215,20 @@ function subformNodes(nodes: RenderNode[]): RenderNode[] {
 
 function normalizeValue(component: string, value: unknown): unknown {
   if (value === null || value === undefined) return value;
+  // 日期范围提交为 [起, 止] 字符串数组，逐项格式化。
+  if (component === 'date_range' && Array.isArray(value)) {
+    return value.map((item) => {
+      const part = item as { format?: (pattern: string) => string } | null;
+      return part?.format ? part.format('YYYY-MM-DD') : item;
+    });
+  }
   if (typeof value !== 'object') return value;
   const formattable = value as { format?: (pattern: string) => string; toISOString?: () => string };
   if (component === 'date' && formattable.format) {
     return formattable.format('YYYY-MM-DD');
+  }
+  if (component === 'month' && formattable.format) {
+    return formattable.format('YYYY-MM');
   }
   if (component === 'time' && formattable.format) {
     return formattable.format('HH:mm:ss');
@@ -220,16 +239,36 @@ function normalizeValue(component: string, value: unknown): unknown {
   return value;
 }
 
-/** 编辑回填：日期转 picker 值，多选关联把 JSON 字符串还原为数组。 */
+/** 把 JSON 字符串还原为数组，解析失败返回 null。 */
+function parseJsonArray(raw: string): unknown[] | null {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 编辑回填：日期转 picker 值，多选关联/附件把 JSON 字符串还原为数组。 */
 function toControlValue(node: RenderNode, raw: unknown): unknown {
   if (raw === null || raw === undefined || raw === '') return raw;
   if (node.component === 'relation' && typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      return Array.isArray(parsed) ? parsed : raw;
-    } catch {
-      return raw;
-    }
+    return parseJsonArray(raw) ?? raw;
+  }
+  if (
+    (node.component === 'attachment' ||
+      node.component === 'image' ||
+      node.component === 'image_group') &&
+    typeof raw === 'string'
+  ) {
+    return parseJsonArray(raw) ?? raw;
+  }
+  if (node.component === 'month' && raw) {
+    return dayjs(raw as string | number | Date);
+  }
+  if (node.component === 'date_range') {
+    const items = typeof raw === 'string' ? parseJsonArray(raw) : raw;
+    return Array.isArray(items) ? items.map((item) => dayjs(item as string | number | Date)) : raw;
   }
   if ((node.component === 'date' || node.component === 'datetime') && raw) {
     return dayjs(raw as string | number | Date);
@@ -264,6 +303,30 @@ function initialValues(nodes: RenderNode[], detail: FormRecordDetail): Record<st
 /** 关联记录选项加载器：绑定当前应用后注入 @daos/renderer 控件库。 */
 function relationLoader(appId: string): RelationOptionsLoader {
   return (tableCode, fieldCode, keyword) => api.relationOptions(appId, tableCode, fieldCode, keyword);
+}
+
+/** 目录选项数据源：成员/部门取自管理接口，角色暂无目录接口返回空。 */
+const directoryLoader: DirectoryOptionsLoader = (kind: DirectoryKind) => {
+  if (kind === 'member') {
+    return api
+      .listMembers()
+      .then((items) => items.map((item) => ({ value: item.id, label: item.displayName })));
+  }
+  if (kind === 'department') {
+    return api
+      .listDepartments()
+      .then((items) => items.map((item) => ({ value: item.id, label: item.name })));
+  }
+  return Promise.resolve([]);
+};
+
+/** 附件数据源：上传走应用文件接口，预览/下载走签名链接。 */
+function fileUploader(appId: string): FileUploader {
+  return (file) => api.uploadFile(appId, file);
+}
+
+function fileUrlResolver(appId: string): FileUrlResolver {
+  return async (reference) => (await api.signedFileUrl(appId, reference.id)).url;
 }
 
 function RecordDetail({
@@ -371,7 +434,13 @@ function renderNode(
         <Typography.Text type="secondary" style={{ fontSize: 12, paddingInline: 8 }}>
           {node.label ?? '明细表'}
         </Typography.Text>
-        <SubformEditor node={node} loadOptions={relationLoader(appId)} />
+        <SubformEditor
+          node={node}
+          loadOptions={relationLoader(appId)}
+          loadDirectory={directoryLoader}
+          uploadFile={fileUploader(appId)}
+          fileUrl={fileUrlResolver(appId)}
+        />
       </div>
     );
   }
@@ -409,7 +478,15 @@ function renderNode(
         rules={state.required ? [{ required: true, message: `请填写${label}` }] : undefined}
         style={{ marginBottom: 16 }}
       >
-        <FormControl node={node} tableCode={tableCode} readonly={state.readonly} loadOptions={relationLoader(appId)} />
+        <FormControl
+          node={node}
+          tableCode={tableCode}
+          readonly={state.readonly}
+          loadOptions={relationLoader(appId)}
+          loadDirectory={directoryLoader}
+          uploadFile={fileUploader(appId)}
+          fileUrl={fileUrlResolver(appId)}
+        />
       </Form.Item>
     </div>
   );

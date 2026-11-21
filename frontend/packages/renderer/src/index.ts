@@ -47,3 +47,11 @@ export interface RelationOption {
   value: string;
   label: string;
 }
+
+/** 附件字段中的文件引用，与后端 FileReference 形状一致。 */
+export interface FileReference {
+  id: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+}
