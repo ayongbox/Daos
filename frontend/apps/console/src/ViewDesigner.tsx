@@ -14,19 +14,31 @@ import {
   Typography
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { PanelSection, newId, now, uniqueCode } from '@daos/designer';
+import {
+  ConditionRow,
+  ConditionValueControl,
+  PanelSection,
+  newId,
+  now,
+  uniqueCode,
+  type ConditionField
+} from '@daos/designer';
 import { EmptyState, tokens } from '@daos/ui';
+import { componentFor } from '@daos/renderer';
 import type {
   AggregateFunction,
   ConditionOperator,
   MenuType,
   SchemaApp,
+  SchemaField,
   SchemaMenu,
   SchemaTable,
   SchemaView,
   SortDirection,
   ViewAggregation,
-  ViewColumn
+  ViewColumn,
+  ViewFilter,
+  ViewHaving
 } from '@daos/metadata';
 
 const CODE_PATTERN = /^[a-z][a-z0-9_]{0,31}$/;
@@ -157,22 +169,16 @@ export function createMenu(
   };
 }
 
-function parseFilterValue(operator: ConditionOperator, text: string): unknown {
-  if (operator === 'empty' || operator === 'not_empty') return null;
-  if (operator === 'in' || operator === 'not_in') {
-    return text
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
-      .map((item) => (Number.isNaN(Number(item)) ? item : Number(item)));
-  }
-  if (text.trim() === '') return null;
-  return Number.isNaN(Number(text)) ? text : Number(text);
-}
-
-function filterText(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  return Array.isArray(value) ? value.join(',') : String(value);
+/** 视图条件字段：值控件形态由字段类型决定，选项取自字段配置。 */
+function conditionFieldOf(field: SchemaField): ConditionField {
+  const config = field.config as { options?: Array<{ label: string; code: string }> };
+  const options = (config.options ?? []).map((option) => ({ label: option.label, value: option.code }));
+  return {
+    value: field.id,
+    label: field.displayName,
+    component: componentFor(field.logicalType),
+    options: options.length > 0 ? options : undefined
+  };
 }
 
 export function ViewDesigner({
@@ -194,6 +200,11 @@ export function ViewDesigner({
 
   const selectedView = views.find((view) => view.id === selectedViewId) ?? null;
   const viewTable = app.tables.find((table) => table.id === selectedView?.tableId) ?? null;
+
+  const filterConditionFields = viewTable ? visibleFields(viewTable).map(conditionFieldOf) : [];
+  const havingConditionFields: ConditionField[] = (selectedView?.aggregations ?? []).map(
+    (aggregate) => ({ value: aggregate.displayName, label: aggregate.displayName, component: 'number' })
+  );
 
   function patchView(viewId: string, update: (view: SchemaView) => SchemaView) {
     onChange({
@@ -526,68 +537,39 @@ export function ViewDesigner({
                           </Typography.Text>
                         ) : (
                           <Space direction="vertical" style={{ width: '100%' }} size={6}>
-                            {selectedView.filters.map((filter, index) => (
-                              <Space key={`${filter.fieldId}-${index}`} size={6} wrap>
-                                <Select
-                                  style={{ width: 150 }}
-                                  value={filter.fieldId || undefined}
-                                  options={visibleFields(viewTable).map((field) => ({
-                                    value: field.id,
-                                    label: field.displayName
-                                  }))}
-                                  onChange={(fieldId) =>
-                                    patchView(selectedView.id, (view) => ({
-                                      ...view,
-                                      filters: view.filters.map((item, itemIndex) =>
-                                        itemIndex === index ? { ...item, fieldId } : item
-                                      )
-                                    }))
-                                  }
-                                />
-                                <Select
-                                  style={{ width: 110 }}
-                                  value={filter.operator}
-                                  options={FILTER_OPERATORS}
-                                  onChange={(operator) =>
-                                    patchView(selectedView.id, (view) => ({
-                                      ...view,
-                                      filters: view.filters.map((item, itemIndex) =>
-                                        itemIndex === index ? { ...item, operator } : item
-                                      )
-                                    }))
-                                  }
-                                />
-                                <Input
-                                  style={{ width: 180 }}
-                                  disabled={filter.operator === 'empty' || filter.operator === 'not_empty'}
-                                  placeholder="多个值用逗号分隔"
-                                  value={filterText(filter.value)}
-                                  onChange={(event) =>
-                                    patchView(selectedView.id, (view) => ({
-                                      ...view,
-                                      filters: view.filters.map((item, itemIndex) =>
-                                        itemIndex === index
-                                          ? { ...item, value: parseFilterValue(item.operator, event.target.value) }
-                                          : item
-                                      )
-                                    }))
-                                  }
-                                />
-                                <Button
-                                  size="small"
-                                  type="text"
-                                  danger
-                                  onClick={() =>
+                            {selectedView.filters.map((filter, index) => {
+                              const patchFilter = (update: Partial<ViewFilter>) =>
+                                patchView(selectedView.id, (view) => ({
+                                  ...view,
+                                  filters: view.filters.map((item, itemIndex) =>
+                                    itemIndex === index ? { ...item, ...update } : item
+                                  )
+                                }));
+                              return (
+                                <ConditionRow
+                                  key={`${filter.fieldId}-${index}`}
+                                  fields={filterConditionFields}
+                                  fieldId={filter.fieldId}
+                                  onFieldChange={(fieldId) => patchFilter({ fieldId })}
+                                  operators={FILTER_OPERATORS}
+                                  operator={filter.operator}
+                                  onOperatorChange={(operator) => patchFilter({ operator })}
+                                  onRemove={() =>
                                     patchView(selectedView.id, (view) => ({
                                       ...view,
                                       filters: view.filters.filter((_, itemIndex) => itemIndex !== index)
                                     }))
                                   }
                                 >
-                                  删除
-                                </Button>
-                              </Space>
-                            ))}
+                                  <ConditionValueControl
+                                    field={filterConditionFields.find((item) => item.value === filter.fieldId)}
+                                    operator={filter.operator}
+                                    value={filter.value}
+                                    onChange={(value) => patchFilter({ value })}
+                                  />
+                                </ConditionRow>
+                              );
+                            })}
                           </Space>
                         )}
                       </PanelSection>
@@ -872,79 +854,41 @@ export function ViewDesigner({
                                   添加条件
                                 </Button>
                               </Space>
-                              {selectedView.having.map((condition, index) => (
-                                <Space
-                                  key={`${condition.aggregation}-${index}`}
-                                  size={6}
-                                  wrap
-                                >
-                                  <Select
-                                    style={{ width: 140 }}
-                                    value={condition.aggregation || undefined}
-                                    options={selectedView.aggregations.map((aggregate) => ({
-                                      value: aggregate.displayName,
-                                      label: aggregate.displayName
-                                    }))}
-                                    onChange={(aggregation: string) =>
+                              {selectedView.having.map((condition, index) => {
+                                const patchHaving = (update: Partial<ViewHaving>) =>
+                                  patchView(selectedView.id, (view) => ({
+                                    ...view,
+                                    having: view.having.map((item, itemIndex) =>
+                                      itemIndex === index ? { ...item, ...update } : item
+                                    )
+                                  }));
+                                return (
+                                  <ConditionRow
+                                    key={`${condition.aggregation}-${index}`}
+                                    fields={havingConditionFields}
+                                    fieldId={condition.aggregation}
+                                    onFieldChange={(aggregation) => patchHaving({ aggregation })}
+                                    operators={HAVING_OPERATORS}
+                                    operator={condition.operator}
+                                    onOperatorChange={(operator) => patchHaving({ operator })}
+                                    onRemove={() =>
                                       patchView(selectedView.id, (view) => ({
                                         ...view,
-                                        having: view.having.map((item, itemIndex) =>
-                                          itemIndex === index ? { ...item, aggregation } : item
-                                        )
-                                      }))
-                                    }
-                                  />
-                                  <Select
-                                    style={{ width: 110 }}
-                                    value={condition.operator}
-                                    options={HAVING_OPERATORS}
-                                    onChange={(operator: ConditionOperator) =>
-                                      patchView(selectedView.id, (view) => ({
-                                        ...view,
-                                        having: view.having.map((item, itemIndex) =>
-                                          itemIndex === index ? { ...item, operator } : item
-                                        )
-                                      }))
-                                    }
-                                  />
-                                  <Input
-                                    style={{ width: 160 }}
-                                    placeholder="多个值用逗号分隔"
-                                    value={filterText(condition.value)}
-                                    onChange={(event) =>
-                                      patchView(selectedView.id, (view) => ({
-                                        ...view,
-                                        having: view.having.map((item, itemIndex) =>
-                                          itemIndex === index
-                                            ? {
-                                                ...item,
-                                                value: parseFilterValue(
-                                                  item.operator,
-                                                  event.target.value
-                                                )
-                                              }
-                                            : item
-                                        )
-                                      }))
-                                    }
-                                  />
-                                  <Button
-                                    size="small"
-                                    type="text"
-                                    danger
-                                    onClick={() =>
-                                      patchView(selectedView.id, (view) => ({
-                                        ...view,
-                                        having: view.having.filter(
-                                          (_, itemIndex) => itemIndex !== index
-                                        )
+                                        having: view.having.filter((_, itemIndex) => itemIndex !== index)
                                       }))
                                     }
                                   >
-                                    删除
-                                  </Button>
-                                </Space>
-                              ))}
+                                    <ConditionValueControl
+                                      field={havingConditionFields.find(
+                                        (item) => item.value === condition.aggregation
+                                      )}
+                                      operator={condition.operator}
+                                      value={condition.value}
+                                      onChange={(value) => patchHaving({ value })}
+                                    />
+                                  </ConditionRow>
+                                );
+                              })}
                               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                                 汇总视图运行端只展示分组字段与汇总列；排序可用分组字段或汇总列。
                               </Typography.Text>

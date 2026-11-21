@@ -143,9 +143,15 @@ importers:
       '@daos/metadata':
         specifier: workspace:*
         version: link:../metadata
+      '@daos/renderer':
+        specifier: workspace:*
+        version: link:../renderer
       '@daos/ui':
         specifier: workspace:*
         version: link:../ui
+      dayjs:
+        specifier: ^1.11.10
+        version: 1.11.23
     devDependencies:
       '@types/react':
         specifier: ^18.3.11

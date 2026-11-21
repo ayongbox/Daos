@@ -24,15 +24,19 @@ import {
 } from '@ant-design/icons';
 import {
   CanvasItemShell,
+  ConditionRow,
+  ConditionValueControl,
   PanelField,
   PropertyPanel,
   SwitchRow,
   newId,
-  uniqueCode
+  uniqueCode,
+  type ConditionField
 } from '@daos/designer';
 import { EmptyState, ModalForm, tokens } from '@daos/ui';
 import { componentFor, componentLabel } from '@daos/renderer';
 import type {
+  ConditionOperator,
   FieldLogicalType,
   FormField,
   FormLayout,
@@ -77,7 +81,7 @@ function optionsOf(field: SchemaField): Array<{ label: string; value: string }> 
   return (config.options ?? []).map((option) => ({ label: option.label, value: option.code }));
 }
 
-const LINKAGE_OPERATOR_OPTIONS = [
+const LINKAGE_OPERATOR_OPTIONS: Array<{ value: ConditionOperator; label: string }> = [
   { value: 'eq', label: '等于' },
   { value: 'ne', label: '不等于' },
   { value: 'empty', label: '为空' },
@@ -108,60 +112,20 @@ function linkageValueType(field: FormField | undefined): ValueType {
   return 'STRING';
 }
 
-function LinkageValueEditor({
-  field,
-  value,
-  onChange
-}: {
-  field: FormField | undefined;
-  value: unknown;
-  onChange: (value: unknown) => void;
-}) {
-  if (field && ['number', 'currency', 'percent', 'progress', 'rating'].includes(field.component)) {
-    return (
-      <InputNumber
-        style={{ width: 180 }}
-        value={typeof value === 'number' ? value : null}
-        onChange={onChange}
-      />
-    );
-  }
-  if (field?.component === 'switch') {
-    return (
-      <Select
-        style={{ width: 180 }}
-        value={typeof value === 'boolean' ? value : undefined}
-        options={[
-          { value: true, label: '是' },
-          { value: false, label: '否' }
-        ]}
-        onChange={onChange}
-      />
-    );
-  }
-  const options = Array.isArray(field?.props.options)
+/** 联动条件字段：值控件形态与选项随表单项配置走，交给统一值控件渲染。 */
+function linkageConditionField(field: FormField): ConditionField {
+  const options = Array.isArray(field.props.options)
     ? field.props.options.filter(
         (item): item is { label: string; value: string } =>
           typeof item === 'object' && item !== null && 'label' in item && 'value' in item
       )
     : [];
-  if (options.length > 0) {
-    return (
-      <Select
-        style={{ width: 180 }}
-        value={typeof value === 'string' ? value : undefined}
-        options={options}
-        onChange={onChange}
-      />
-    );
-  }
-  return (
-    <Input
-      style={{ width: 180 }}
-      value={value === null || value === undefined ? '' : String(value)}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
+  return {
+    value: field.fieldId ?? '',
+    label: field.label ?? field.fieldId ?? '',
+    component: field.component,
+    options: options.length > 0 ? options : undefined
+  };
 }
 
 /** 把建模字段转成表单项，字段语义只来自元数据，组件仅决定交互形态。 */
@@ -357,6 +321,7 @@ export function FormDesigner({
   const table = form ? draft.tables.find((item) => item.id === form.tableId) ?? null : null;
   const selectedField = form?.fields.find((item) => item.id === selectedFieldId) ?? null;
   const linkageFields = form?.fields.filter((item) => item.fieldId && item.component !== 'subform') ?? [];
+  const linkageConditionFields = linkageFields.map(linkageConditionField);
 
   useEffect(() => {
     if (draft.forms.length === 0) {
@@ -1048,8 +1013,12 @@ export function FormDesigner({
               const condition = rule.when[0];
               const action = rule.then[0];
               if (!condition || !action) return null;
-              const source = linkageFields.find((field) => field.fieldId === condition.fieldId);
-              const target = linkageFields.find((field) => field.fieldId === action.fieldId);
+              const sourceField = linkageConditionFields.find(
+                (field) => field.value === condition.fieldId
+              );
+              const targetField = linkageConditionFields.find(
+                (field) => field.value === action.fieldId
+              );
               const valueOptional = condition.operator === 'empty' || condition.operator === 'not_empty';
               return (
                 <Card
@@ -1088,38 +1057,30 @@ export function FormDesigner({
                   }
                 >
                   <Space direction="vertical" style={{ width: '100%' }} size={10}>
-                    <Space wrap size={8}>
-                      <Typography.Text strong>当</Typography.Text>
-                      <Select
-                        style={{ width: 170 }}
-                        value={condition.fieldId}
-                        options={linkageFields.map((field) => ({
-                          value: field.fieldId,
-                          label: field.label ?? field.fieldId
-                        }))}
-                        onChange={(fieldId) =>
-                          patchCondition(rule, {
-                            fieldId,
-                            value: null,
-                            valueFieldId: null,
-                            valueType: linkageValueType(
-                              linkageFields.find((field) => field.fieldId === fieldId)
-                            )
-                          })
-                        }
-                      />
-                      <Select
-                        style={{ width: 110 }}
-                        value={condition.operator}
-                        options={LINKAGE_OPERATOR_OPTIONS}
-                        onChange={(operator) =>
-                          patchCondition(rule, {
-                            operator,
-                            value: null,
-                            valueFieldId: null
-                          })
-                        }
-                      />
+                    <ConditionRow
+                      label="当"
+                      fields={linkageConditionFields}
+                      fieldId={condition.fieldId}
+                      onFieldChange={(fieldId) =>
+                        patchCondition(rule, {
+                          fieldId,
+                          value: null,
+                          valueFieldId: null,
+                          valueType: linkageValueType(
+                            linkageFields.find((field) => field.fieldId === fieldId)
+                          )
+                        })
+                      }
+                      operators={LINKAGE_OPERATOR_OPTIONS}
+                      operator={condition.operator}
+                      onOperatorChange={(operator) =>
+                        patchCondition(rule, {
+                          operator,
+                          value: null,
+                          valueFieldId: null
+                        })
+                      }
+                    >
                       {!valueOptional ? (
                         <>
                           <Select
@@ -1148,15 +1109,16 @@ export function FormDesigner({
                               onChange={(valueFieldId) => patchCondition(rule, { valueFieldId })}
                             />
                           ) : (
-                            <LinkageValueEditor
-                              field={source}
+                            <ConditionValueControl
+                              field={sourceField}
+                              operator={condition.operator}
                               value={condition.value}
                               onChange={(value) => patchCondition(rule, { value })}
                             />
                           )}
                         </>
                       ) : null}
-                    </Space>
+                    </ConditionRow>
                     <Space wrap size={8}>
                       <Typography.Text strong>则</Typography.Text>
                       <Select
@@ -1177,8 +1139,8 @@ export function FormDesigner({
                         }
                       />
                       {action.action === 'set_value' ? (
-                        <LinkageValueEditor
-                          field={target}
+                        <ConditionValueControl
+                          field={targetField}
                           value={action.value}
                           onChange={(value) => patchAction(rule, { value })}
                         />

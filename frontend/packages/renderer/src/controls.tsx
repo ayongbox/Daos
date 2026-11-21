@@ -363,7 +363,7 @@ export function FormControl({
         <Select mode="multiple" allowClear disabled={disabled} placeholder={placeholder} options={options} {...bound} />
       );
     case 'switch':
-      return <Switch disabled={disabled} {...bound} />;
+      return <Switch disabled={disabled} checked={value === true} onChange={(next) => onChange?.(next)} />;
     case 'date':
       return <DatePicker style={{ width: '100%' }} disabled={disabled} {...bound} />;
     case 'datetime':
