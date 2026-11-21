@@ -31,6 +31,22 @@ export interface AppSummary {
   updatedAt?: string | null;
 }
 
+export interface HealthIssue {
+  targetId: string;
+  targetName: string | null;
+  message: string;
+}
+
+/** 应用健康检查报告：五个问题分组各自独立呈现。 */
+export interface AppHealthReport {
+  unboundPages: HealthIssue[];
+  invalidFieldRefs: HealthIssue[];
+  incompleteForms: HealthIssue[];
+  permissionIssues: HealthIssue[];
+  unpublishedChanges: HealthIssue[];
+  checkedAt: string;
+}
+
 export interface LoginResponse {
   token: string;
   tenantId: string;
@@ -305,6 +321,7 @@ export const api = {
   createApp: (body: { displayName: string; description?: string; icon?: string }) =>
     client.post<AppSummary>('/api/apps', body),
   deleteApp: (appId: string) => client.delete<void>(`/api/apps/${appId}`),
+  appHealth: (appId: string) => client.get<AppHealthReport>(`/api/apps/${appId}/health`),
   fieldTypes: () => client.get<FieldTypeTemplate[]>('/api/meta/field-types'),
   draft: (appId: string) => client.get<SchemaApp>(`/api/apps/${appId}/schema/draft`),
   saveDraft: (appId: string, app: SchemaApp) =>

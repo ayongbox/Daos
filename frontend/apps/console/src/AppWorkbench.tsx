@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { EmptyState, tokens } from '@daos/ui';
 import type { SchemaApp, SchemaTable } from '@daos/metadata';
 import type { AppSummary } from './api';
+import { AppHealthPanel } from './AppHealthPanel';
 import { AppIcon } from './appIcons';
 
 type Capability = 'model' | 'form' | 'view' | 'page' | 'runtime' | 'release';
@@ -271,6 +272,9 @@ export function AppWorkbench({
           )}
         </Card>
       </div>
+
+      {/* 区四：健康检查 — 页面绑定/字段引用/表单/权限/发布五类问题 */}
+      <AppHealthPanel appId={app.id} />
     </Space>
   );
 }

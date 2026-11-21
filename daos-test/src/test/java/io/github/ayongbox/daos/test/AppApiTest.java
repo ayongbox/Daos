@@ -9,6 +9,7 @@ import io.github.ayongbox.daos.core.metadata.app.SchemaApp;
 import io.github.ayongbox.daos.core.metadata.identity.MemberStatus;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
 import io.github.ayongbox.daos.core.metadata.identity.OrgMember;
+import io.github.ayongbox.daos.runtime.app.AppHealthService;
 import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.engine.SchemaContentHasher;
 import io.github.ayongbox.daos.runtime.engine.SchemaEvolutionService;
@@ -79,11 +80,13 @@ class AppApiTest {
                 metadataStore, snapshotStore, new InMemoryMigrationStore(),
                 new DefaultMigrationCompiler(), dataAccess, new PostgresDialect());
 
+        AppService appService = new AppService(
+                metadataStore, identityStore, snapshotStore, Clock.systemUTC());
+
         mvc = MockMvcBuilders.standaloneSetup(
                         new AppController(
-                                new AppService(
-                                        metadataStore, identityStore, snapshotStore,
-                                        Clock.systemUTC()),
+                                appService,
+                                new AppHealthService(metadataStore, identityStore, appService),
                                 permissionChecker),
                         new SchemaEvolutionController(
                                 metadataStore, evolutionService, permissionChecker),
@@ -152,6 +155,21 @@ class AppApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].activeReleaseVersion").value(1))
                 .andExpect(jsonPath("$.data[0].changedSinceRelease").value(true));
+    }
+
+    @Test
+    void exposesHealthReport() throws Exception {
+        String appId = createApp();
+
+        mvc.perform(get("/api/apps/{appId}/health", appId)
+                        .requestAttr(SessionAuthInterceptor.SESSION_ATTRIBUTE, session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unboundPages.length()").value(0))
+                .andExpect(jsonPath("$.data.invalidFieldRefs.length()").value(0))
+                .andExpect(jsonPath("$.data.incompleteForms.length()").value(0))
+                .andExpect(jsonPath("$.data.permissionIssues.length()").value(0))
+                .andExpect(jsonPath("$.data.unpublishedChanges.length()").value(1))
+                .andExpect(jsonPath("$.data.unpublishedChanges[0].message").value("应用尚未发布"));
     }
 
     @Test

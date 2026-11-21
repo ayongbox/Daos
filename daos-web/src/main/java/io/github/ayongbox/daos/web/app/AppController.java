@@ -5,6 +5,7 @@ import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.baseon.core.secure.PermissionChecker;
 import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.core.metadata.app.SchemaApp;
+import io.github.ayongbox.daos.runtime.app.AppHealthService;
 import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
@@ -28,10 +29,15 @@ import java.util.List;
 public class AppController {
 
     private final AppService appService;
+    private final AppHealthService appHealthService;
     private final PermissionChecker permissionChecker;
 
-    public AppController(AppService appService, PermissionChecker permissionChecker) {
+    public AppController(
+            AppService appService,
+            AppHealthService appHealthService,
+            PermissionChecker permissionChecker) {
         this.appService = appService;
+        this.appHealthService = appHealthService;
         this.permissionChecker = permissionChecker;
     }
 
@@ -59,6 +65,18 @@ public class AppController {
         String operator = SecurityUtil.getUsername();
         appService.delete(appId, operator == null || operator.isBlank() ? "system" : operator);
         return R.ok(null);
+    }
+
+    /**
+     * 应用健康检查：未绑定数据源的页面、无效字段引用、未完成表单、权限问题与未发布改动。
+     */
+    @GetMapping("/{appId}/health")
+    public R<AppHealthService.AppHealthReport> health(
+            @PathVariable String appId, HttpServletRequest request) {
+        if (!permissionChecker.hasPermission(appId, "app:view")) {
+            throw new AccessDeniedException("无权限执行 app:view");
+        }
+        return R.ok(appHealthService.health(session(request).tenantId(), appId));
     }
 
     private static Session session(HttpServletRequest request) {

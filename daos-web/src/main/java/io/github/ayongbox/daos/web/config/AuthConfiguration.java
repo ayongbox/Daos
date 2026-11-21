@@ -13,6 +13,7 @@ import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.SessionStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.audit.AuditLog;
+import io.github.ayongbox.daos.runtime.app.AppHealthService;
 import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationService;
 import io.github.ayongbox.daos.runtime.auth.Pbkdf2PasswordHasher;
@@ -75,6 +76,14 @@ public class AuthConfiguration {
             IdentityStore identityStore,
             SnapshotStore snapshotStore) {
         return new AppService(metadataStore, identityStore, snapshotStore, Clock.systemUTC());
+    }
+
+    @Bean
+    public AppHealthService appHealthService(
+            MetadataStore metadataStore,
+            IdentityStore identityStore,
+            AppService appService) {
+        return new AppHealthService(metadataStore, identityStore, appService);
     }
 
     @Bean
