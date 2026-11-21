@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   Space,
   Switch,
@@ -16,7 +15,7 @@ import {
   Typography
 } from 'antd';
 import { CanvasItemShell, PanelField } from '@daos/designer';
-import { EmptyState, tokens } from '@daos/ui';
+import { EmptyState, ModalForm, tokens } from '@daos/ui';
 import type { SchemaApp, SchemaForm, SchemaMenu, SchemaTable, SchemaView } from '@daos/metadata';
 import { AppIcon, AppIconPicker } from './appIcons';
 import {
@@ -523,16 +522,14 @@ export function PageDesigner({
         )}
       </div>
 
-      <Modal
+      <ModalForm
         title="新建页面"
         open={createOpen}
         okText="生成页面"
-        cancelText="取消"
+        form={createForm}
+        onSubmit={createPage}
         onCancel={() => setCreateOpen(false)}
-        onOk={() => createForm.submit()}
-        destroyOnHidden
       >
-        <Form form={createForm} layout="vertical" onFinish={createPage}>
           <Form.Item
             name="tableId"
             label="数据表"
@@ -549,8 +546,7 @@ export function PageDesigner({
                 }))}
             />
           </Form.Item>
-        </Form>
-      </Modal>
+      </ModalForm>
     </div>
   );
 }

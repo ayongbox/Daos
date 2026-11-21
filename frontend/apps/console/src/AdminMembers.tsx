@@ -4,7 +4,6 @@ import {
   Button,
   Form,
   Input,
-  Modal,
   Select,
   Space,
   Table,
@@ -14,7 +13,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { ApiError } from '@daos/sdk';
-import { EmptyState, ToolbarRow } from '@daos/ui';
+import { EmptyState, ModalForm, ToolbarRow } from '@daos/ui';
 import { api, type DepartmentView, type MemberStatus, type MemberView } from './api';
 
 interface MemberFormValues {
@@ -171,18 +170,15 @@ export function AdminMembers() {
         }}
       />
 
-      <Modal
+      <ModalForm
         title={memberModal?.member ? '编辑用户' : '新建用户'}
         open={memberModal !== null}
+        form={memberForm}
+        onSubmit={submitMember}
         onCancel={() => setMemberModal(null)}
-        onOk={() => memberForm.submit()}
-        okText="保存"
-        cancelText="取消"
         confirmLoading={saving}
-        destroyOnHidden
         width={480}
       >
-        <Form form={memberForm} layout="vertical" onFinish={submitMember}>
           <Form.Item
             name="username"
             label="账号"
@@ -240,8 +236,7 @@ export function AdminMembers() {
               />
             </Form.Item>
           ) : null}
-        </Form>
-      </Modal>
+      </ModalForm>
     </Space>
   );
 }

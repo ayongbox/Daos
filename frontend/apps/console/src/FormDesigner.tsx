@@ -30,7 +30,7 @@ import {
   newId,
   uniqueCode
 } from '@daos/designer';
-import { EmptyState, tokens } from '@daos/ui';
+import { EmptyState, ModalForm, tokens } from '@daos/ui';
 import { componentFor, componentLabel } from '@daos/renderer';
 import type {
   FieldLogicalType,
@@ -1192,17 +1192,15 @@ export function FormDesigner({
         </Space>
       </Modal>
 
-      <Modal
+      <ModalForm
         title="新建表单"
         open={createOpen}
+        form={createFormInstance}
+        onSubmit={submitCreate}
         onCancel={() => setCreateOpen(false)}
-        onOk={() => createFormInstance.submit()}
         okText="创建"
-        cancelText="取消"
-        destroyOnHidden
         width={440}
-      >
-        <Form form={createFormInstance} layout="vertical" onFinish={submitCreate}>
+     >
           <Form.Item
             name="tableId"
             label="数据表"
@@ -1230,20 +1228,17 @@ export function FormDesigner({
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             创建后会自动加入该表的全部字段，可再调整顺序与属性。
           </Typography.Text>
-        </Form>
-      </Modal>
+      </ModalForm>
 
-      <Modal
+      <ModalForm
         title="添加子表单"
         open={subformOpen}
+        form={subformFormInstance}
+        onSubmit={submitSubform}
         onCancel={() => setSubformOpen(false)}
-        onOk={() => subformFormInstance.submit()}
         okText="添加"
-        cancelText="取消"
-        destroyOnHidden
         width={520}
-      >
-        <Form form={subformFormInstance} layout="vertical" onFinish={submitSubform}>
+     >
           <Form.Item
             name="childTableId"
             label="子表"
@@ -1304,8 +1299,7 @@ export function FormDesigner({
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             缺少外键时会自动在子表创建一个指向当前主表的关联字段，该列不会出现在展示列中。
           </Typography.Text>
-        </Form>
-      </Modal>
+      </ModalForm>
     </div>
   );
 }

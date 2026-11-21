@@ -21,7 +21,7 @@ import {
   Typography
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { DetailDrawer, EmptyState, PageHeader, SkeletonCard, tokens } from '@daos/ui';
+import { DetailDrawer, EmptyState, ModalForm, PageHeader, SkeletonCard, tokens } from '@daos/ui';
 import { AppShell, type AppNavNode } from '@daos/app-shell';
 import { ApiError } from '@daos/sdk';
 import { FIELD_TYPE_LABELS } from '@daos/metadata';
@@ -1401,22 +1401,16 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 </div>
               )}
 
-      <Modal
+      <ModalForm
         title="新建应用"
         open={appModal}
+        form={appForm}
+        onSubmit={createApp}
         onCancel={() => setAppModal(false)}
-        onOk={() => appForm.submit()}
         okText="创建"
-        cancelText="取消"
         width={480}
-        destroyOnHidden
+        initialValues={{ icon: 'AppstoreOutlined' }}
       >
-        <Form
-          form={appForm}
-          layout="vertical"
-          onFinish={createApp}
-          initialValues={{ icon: 'AppstoreOutlined' }}
-        >
           <Form.Item name="icon" label="应用图标">
             <AppIconPicker />
           </Form.Item>
@@ -1426,17 +1420,15 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
           <Form.Item name="description" label="描述">
             <Input.TextArea rows={3} maxLength={200} showCount placeholder="一句话说明这个应用用来做什么" />
           </Form.Item>
-        </Form>
-      </Modal>
+      </ModalForm>
 
-      <Modal
+      <ModalForm
         title={tableModal?.tableId ? '重命名数据表' : '新建数据表'}
         open={tableModal !== null}
+        form={tableForm}
+        onSubmit={submitTable}
         onCancel={() => setTableModal(null)}
-        onOk={() => tableForm.submit()}
-        destroyOnHidden
       >
-        <Form form={tableForm} layout="vertical" onFinish={submitTable}>
           <Form.Item
             name="code"
             label="表编码"
@@ -1451,8 +1443,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
           <Form.Item name="displayName" label="表名称" rules={[{ required: true, message: '请输入表名称' }]}>
             <Input placeholder="客户" />
           </Form.Item>
-        </Form>
-      </Modal>
+      </ModalForm>
 
       <DetailDrawer
         title={
@@ -1665,14 +1656,13 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
         </Form>
       </DetailDrawer>
 
-      <Modal
+      <ModalForm
         title="添加索引"
         open={indexModal}
+        form={indexForm}
+        onSubmit={submitIndex}
         onCancel={() => setIndexModal(false)}
-        onOk={() => indexForm.submit()}
-        destroyOnHidden
       >
-        <Form form={indexForm} layout="vertical" onFinish={submitIndex}>
           <Form.Item
             name="name"
             label="索引名"
@@ -1692,17 +1682,15 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
           <Form.Item name="unique" label="唯一索引" valuePropName="checked">
             <Switch />
           </Form.Item>
-        </Form>
-      </Modal>
+      </ModalForm>
 
-      <Modal
+      <ModalForm
         title="添加关联"
         open={relationModal}
+        form={relationForm}
+        onSubmit={submitRelation}
         onCancel={() => setRelationModal(false)}
-        onOk={() => relationForm.submit()}
-        destroyOnHidden
       >
-        <Form form={relationForm} layout="vertical" onFinish={submitRelation}>
           <Form.Item name="code" label="关联编码" rules={[{ required: true, pattern: CODE_PATTERN }]}>
             <Input placeholder="customer_owner" />
           </Form.Item>
@@ -1734,8 +1722,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               }))}
             />
           </Form.Item>
-        </Form>
-      </Modal>
+      </ModalForm>
 
       <Modal
         title="结构演进预览"

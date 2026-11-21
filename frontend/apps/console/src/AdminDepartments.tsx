@@ -6,12 +6,11 @@ import {
   Dropdown,
   Form,
   Input,
-  Modal,
   Tree,
   Typography
 } from 'antd';
 import type { DataNode } from 'antd/es/tree';
-import { EmptyState, SkeletonCard, tokens } from '@daos/ui';
+import { EmptyState, ModalForm, SkeletonCard, tokens } from '@daos/ui';
 import { ApiError } from '@daos/sdk';
 import { api, type DepartmentView } from './api';
 
@@ -200,7 +199,7 @@ export function AdminDepartments() {
           />
         )}
 
-      <Modal
+      <ModalForm
         title={
           deptModal?.mode === 'rename'
             ? '重命名部门'
@@ -209,15 +208,12 @@ export function AdminDepartments() {
               : '新建部门'
         }
         open={deptModal !== null}
+        form={deptForm}
+        onSubmit={submitDept}
         onCancel={() => setDeptModal(null)}
-        onOk={() => deptForm.submit()}
-        okText="保存"
-        cancelText="取消"
         confirmLoading={saving}
-        destroyOnHidden
         width={420}
       >
-        <Form form={deptForm} layout="vertical" onFinish={submitDept}>
           <Form.Item
             name="code"
             label="部门编码"
@@ -233,8 +229,7 @@ export function AdminDepartments() {
           >
             <Input placeholder="销售部" maxLength={40} />
           </Form.Item>
-        </Form>
-      </Modal>
+      </ModalForm>
     </Card>
   );
 }

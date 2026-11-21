@@ -42,3 +42,6 @@ export * from './states';
 
 // 通用业务组件（页头 / 工具行 / 统计卡组 / 详情抽屉），沉淀各页重复布局模式。
 export * from './patterns';
+
+// 表单交互组件（弹窗表单），收敛各页 Modal + Form 提交样板。
+export * from './forms';
