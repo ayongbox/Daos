@@ -545,7 +545,7 @@ export function ViewDesigner({
                                 }));
                               return (
                                 <ConditionRow
-                                  key={`${filter.fieldId}-${index}`}
+                                  key={`filter-${index}`}
                                   fields={filterConditionFields}
                                   fieldId={filter.fieldId}
                                   onFieldChange={(fieldId) => patchFilter({ fieldId })}
@@ -599,7 +599,7 @@ export function ViewDesigner({
                         ) : (
                           <Space direction="vertical" style={{ width: '100%' }} size={6}>
                             {selectedView.sorts.map((sort, index) => (
-                              <Space key={`${sort.aggregation ?? sort.fieldId ?? 'sort'}-${index}`} size={6}>
+                              <Space key={`sort-${index}`} size={6}>
                                 <Select
                                   style={{ width: 180 }}
                                   value={
@@ -721,7 +721,7 @@ export function ViewDesigner({
                           ) : (
                             <Space direction="vertical" style={{ width: '100%' }} size={6}>
                               {selectedView.aggregations.map((aggregate, index) => (
-                                <Space key={`${aggregate.displayName}-${index}`} size={6} wrap>
+                                <Space key={`agg-${index}`} size={6} wrap>
                                   <Select
                                     style={{ width: 110 }}
                                     value={aggregate.function}
@@ -862,7 +862,7 @@ export function ViewDesigner({
                                   }));
                                 return (
                                   <ConditionRow
-                                    key={`${condition.aggregation}-${index}`}
+                                    key={`having-${index}`}
                                     fields={havingConditionFields}
                                     fieldId={condition.aggregation}
                                     onFieldChange={(aggregation) => patchHaving({ aggregation })}

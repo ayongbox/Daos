@@ -332,13 +332,15 @@ export function FormControl({
   const disabled = readonly;
   const placeholder = typeof node.props.placeholder === 'string' ? node.props.placeholder : undefined;
   const options = optionsOf(node);
-  // Form.Item 以 value/onChange 注入表单绑定，这里按底层控件签名原样透传。
+  // Form.Item 以 value/onChange 注入表单绑定；文本类控件底层 onChange 透传事件对象，
+  // 统一解包为纯值再回调，兼容 Form.Item 与设计器条件行里的受控绑定。
   const bound = { value, onChange } as any;
+  const text = { value: value as string, onChange: (event: { target: { value: string } }) => onChange?.(event.target.value) };
 
   switch (node.component) {
     case 'textarea':
     case 'richtext':
-      return <Input.TextArea rows={3} disabled={disabled} placeholder={placeholder} {...bound} />;
+      return <Input.TextArea rows={3} disabled={disabled} placeholder={placeholder} {...text} />;
     case 'number':
     case 'currency':
     case 'percent':
@@ -375,7 +377,7 @@ export function FormControl({
     case 'date_range':
       return <DatePicker.RangePicker style={{ width: '100%' }} disabled={disabled} {...bound} />;
     case 'password':
-      return <Input.Password disabled={disabled} placeholder={placeholder} {...bound} />;
+      return <Input.Password disabled={disabled} placeholder={placeholder} {...text} />;
     case 'cascader':
       return (
         <Cascader allowClear disabled={disabled} placeholder={placeholder} options={treeOptionsOf(node)} {...bound} />
@@ -449,7 +451,7 @@ export function FormControl({
         />
       );
     default:
-      return <Input disabled={disabled} placeholder={placeholder} {...bound} />;
+      return <Input disabled={disabled} placeholder={placeholder} {...text} />;
   }
 }
 

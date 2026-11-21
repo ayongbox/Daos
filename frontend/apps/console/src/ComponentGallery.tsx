@@ -1,11 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { App as AntApp, Button, Card, Divider, Input, Space, Tag, Typography } from 'antd';
+import type { ConditionOperator } from '@daos/metadata';
 import {
   CanvasItemShell,
+  ConditionRow,
+  ConditionValueControl,
   PanelField,
+  PanelInput,
+  PanelNumber,
   PanelSection,
+  PanelSelect,
   PropertyPanel,
-  SwitchRow
+  SwitchRow,
+  type ConditionField
 } from '@daos/designer';
 import {
   DetailDrawer,
@@ -24,6 +31,20 @@ import {
  * 组件预览页：新增基础组件须先在本页登记展示，确认视觉一致后再进入业务开发。
  * 集中展示四态组件、色彩令牌与圆角/控件高度等规格，是 UI 规范的可视化验收入口。
  */
+
+/** 条件行示例的候选字段，覆盖数值与选项两种值控件形态。 */
+const GALLERY_CONDITION_FIELDS: ConditionField[] = [
+  { value: 'amount', label: '金额', component: 'number' },
+  {
+    value: 'status',
+    label: '状态',
+    component: 'select',
+    options: [
+      { label: '待处理', value: 'pending' },
+      { label: '已完成', value: 'done' }
+    ]
+  }
+];
 
 function SectionTitle({ title, description }: { title: string; description?: string }) {
   return (
@@ -94,6 +115,12 @@ export function ComponentGallery() {
   const { message } = AntApp.useApp();
   const [retryCount, setRetryCount] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [panelName, setPanelName] = useState('订单编号');
+  const [panelWidth, setPanelWidth] = useState<number>(24);
+  const [panelSort, setPanelSort] = useState<number | null>(0);
+  const [condFieldId, setCondFieldId] = useState('amount');
+  const [condOperator, setCondOperator] = useState<ConditionOperator>('gt');
+  const [condValue, setCondValue] = useState<unknown>(100);
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -231,6 +258,56 @@ export function ComponentGallery() {
                   </CanvasItemShell>
                 </Space>
               </PanelSection>
+            </div>
+          </ComponentEntry>
+          <ComponentEntry name="PanelInput + PanelSelect + PanelNumber" usage="面板行控件">
+            <div style={{ padding: 16, background: tokens.colorBgLayout, display: 'flex', justifyContent: 'center' }}>
+              <PropertyPanel>
+                <Space direction="vertical" size={12} style={{ width: '100%' }}>
+                  <PanelInput label="显示名称" value={panelName} onChange={setPanelName} placeholder="请输入" />
+                  <PanelInput label="帮助文字" layout="inline" labelWidth={64} value={null} onChange={() => message.info('已输入')} />
+                  <PanelSelect
+                    label="占宽"
+                    value={panelWidth}
+                    onChange={setPanelWidth}
+                    options={[
+                      { label: '整行', value: 24 },
+                      { label: '半行', value: 12 },
+                      { label: '三分之一', value: 8 }
+                    ]}
+                  />
+                  <PanelNumber label="排序" value={panelSort} onChange={setPanelSort} min={0} />
+                </Space>
+              </PropertyPanel>
+            </div>
+          </ComponentEntry>
+          <ComponentEntry name="ConditionRow + ConditionValueControl" usage="条件行">
+            <div style={{ padding: 16, background: tokens.colorBgLayout }}>
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <ConditionRow
+                  label="当"
+                  fields={GALLERY_CONDITION_FIELDS}
+                  fieldId={condFieldId}
+                  onFieldChange={setCondFieldId}
+                  operators={[
+                    { value: 'eq', label: '等于' },
+                    { value: 'gt', label: '大于' },
+                    { value: 'empty', label: '为空' }
+                  ]}
+                  operator={condOperator}
+                  onOperatorChange={setCondOperator}
+                >
+                  <ConditionValueControl
+                    field={GALLERY_CONDITION_FIELDS.find((field) => field.value === condFieldId)}
+                    operator={condOperator}
+                    value={condValue}
+                    onChange={setCondValue}
+                  />
+                </ConditionRow>
+                <Typography.Text type="secondary" style={{ fontSize: tokens.fontSizeSm }}>
+                  字段切换保留条件值，值控件形态随字段类型映射，空值操作符隐藏值区。
+                </Typography.Text>
+              </Space>
             </div>
           </ComponentEntry>
         </div>
