@@ -262,19 +262,22 @@ export function AppCreateWizard({
   }
 
   async function finish(values: WizardValues) {
+    // 分步条件渲染会卸载前序步骤的 Form.Item，onFinish 参数只含当前挂载字段；
+    // 基本信息/创建方式在前两步填写，需与表单存储中的全量值合并
+    const all: WizardValues = { ...form.getFieldsValue(true), ...values };
     setSubmitting(true);
     try {
       const created = await api.createApp({
-        displayName: values.displayName,
-        description: values.description?.trim() || undefined,
-        icon: values.icon
+        displayName: all.displayName,
+        description: all.description?.trim() || undefined,
+        icon: all.icon
       });
       const base = await api.draft(created.id);
       let next: SchemaApp = { ...base, views: base.views ?? [], menus: base.menus ?? [] };
 
-      if (values.mode === 'copy') {
-        if (!values.sourceAppId) throw new Error('请选择要复制的应用');
-        const source = await api.draft(values.sourceAppId);
+      if (all.mode === 'copy') {
+        if (!all.sourceAppId) throw new Error('请选择要复制的应用');
+        const source = await api.draft(all.sourceAppId);
         const copied = copySchema(source, created.id);
         next = {
           ...next,
@@ -285,13 +288,13 @@ export function AppCreateWizard({
         };
       } else {
         const defs: TemplateTableDef[] =
-          values.mode === 'template'
-            ? APP_TEMPLATES.find((item) => item.key === values.templateKey)?.tables ?? []
-            : values.initTable
-              ? [{ ...BLANK_TABLE, displayName: values.defaultTableName?.trim() || BLANK_TABLE.displayName }]
+          all.mode === 'template'
+            ? APP_TEMPLATES.find((item) => item.key === all.templateKey)?.tables ?? []
+            : all.initTable
+              ? [{ ...BLANK_TABLE, displayName: all.defaultTableName?.trim() || BLANK_TABLE.displayName }]
               : [];
         const tables = defs.map((def, index) => buildTable(created.id, def, index));
-        next = scaffoldTables({ ...next, tables }, tables, values.initForm, values.initPage);
+        next = scaffoldTables({ ...next, tables }, tables, all.initForm, all.initPage);
       }
 
       await api.saveDraft(created.id, next);
