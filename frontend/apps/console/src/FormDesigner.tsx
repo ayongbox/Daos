@@ -27,13 +27,15 @@ import {
   ConditionRow,
   ConditionValueControl,
   PanelField,
+  PanelInput,
+  PanelSelect,
   PropertyPanel,
   SwitchRow,
   newId,
   uniqueCode,
   type ConditionField
 } from '@daos/designer';
-import { EmptyState, ModalForm, tokens } from '@daos/ui';
+import { EmptyState, ModalForm, requiredRule, tokens } from '@daos/ui';
 import { componentFor, componentLabel } from '@daos/renderer';
 import type {
   ConditionOperator,
@@ -747,12 +749,13 @@ export function FormDesigner({
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <Typography.Text strong>{item.label || bound?.displayName || '未命名字段'}</Typography.Text>
-                      {item.requiredOverride || bound?.constraints.required ? (
-                        <Tag color="red" style={{ marginInlineEnd: 0 }}>
-                          必填
-                        </Tag>
-                      ) : null}
+                      {/* 必填星标与运行时 Form requiredMark 保持同一视觉 */}
+                      <Typography.Text strong>
+                        {item.requiredOverride || bound?.constraints.required ? (
+                          <span style={{ color: tokens.colorError, marginInlineEnd: 4 }}>*</span>
+                        ) : null}
+                        {item.label || bound?.displayName || '未命名字段'}
+                      </Typography.Text>
                       {item.readonly ? (
                         <Tag style={{ marginInlineEnd: 0 }}>只读</Tag>
                       ) : null}
@@ -838,32 +841,29 @@ export function FormDesigner({
               </Typography.Text>
             ) : (
               <Space direction="vertical" style={{ width: '100%' }} size={12}>
-                <PanelField label="显示名称">
-                  <Input
-                    value={selectedField.label ?? ''}
-                    maxLength={40}
-                    onChange={(event) =>
-                      patchField(selectedField.id, (current) => ({
-                        ...current,
-                        label: event.target.value
-                      }))
-                    }
-                  />
-                </PanelField>
-                <PanelField label="占宽">
-                  <Select
-                    style={{ width: '100%' }}
-                    value={selectedField.span}
-                    options={[
-                      { value: 24, label: '整行' },
-                      { value: 12, label: '半行' },
-                      { value: 8, label: '三分之一' }
-                    ]}
-                    onChange={(value) =>
-                      patchField(selectedField.id, (current) => ({ ...current, span: value }))
-                    }
-                  />
-                </PanelField>
+                <PanelInput
+                  label="显示名称"
+                  value={selectedField.label ?? ''}
+                  maxLength={40}
+                  onChange={(label) =>
+                    patchField(selectedField.id, (current) => ({
+                      ...current,
+                      label
+                    }))
+                  }
+                />
+                <PanelSelect
+                  label="占宽"
+                  value={selectedField.span}
+                  options={[
+                    { value: 24, label: '整行' },
+                    { value: 12, label: '半行' },
+                    { value: 8, label: '三分之一' }
+                  ]}
+                  onChange={(span) =>
+                    patchField(selectedField.id, (current) => ({ ...current, span }))
+                  }
+                />
                 {selectedField.component === 'subform' ? (
                   <>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -947,31 +947,29 @@ export function FormDesigner({
                         patchField(selectedField.id, (current) => ({ ...current, readonly: checked }))
                       }
                     />
-                    <PanelField label="占位提示">
-                      <Input
-                        value={selectedField.placeholder ?? ''}
-                        maxLength={64}
-                        onChange={(event) =>
-                          patchField(selectedField.id, (current) => ({
-                            ...current,
-                            placeholder: event.target.value.trim() ? event.target.value : null
-                          }))
-                        }
-                      />
-                    </PanelField>
-                    <PanelField label="帮助文字">
-                      <Input.TextArea
-                        rows={2}
-                        maxLength={200}
-                        value={selectedField.helpText ?? ''}
-                        onChange={(event) =>
-                          patchField(selectedField.id, (current) => ({
-                            ...current,
-                            helpText: event.target.value.trim() ? event.target.value : null
-                          }))
-                        }
-                      />
-                    </PanelField>
+                    <PanelInput
+                      label="占位提示"
+                      value={selectedField.placeholder ?? ''}
+                      maxLength={64}
+                      onChange={(placeholder) =>
+                        patchField(selectedField.id, (current) => ({
+                          ...current,
+                          placeholder: placeholder.trim() ? placeholder : null
+                        }))
+                      }
+                    />
+                    <PanelInput
+                      label="帮助文字"
+                      rows={2}
+                      maxLength={200}
+                      value={selectedField.helpText ?? ''}
+                      onChange={(helpText) =>
+                        patchField(selectedField.id, (current) => ({
+                          ...current,
+                          helpText: helpText.trim() ? helpText : null
+                        }))
+                      }
+                    />
                   </>
                 )}
               </Space>
@@ -1166,7 +1164,7 @@ export function FormDesigner({
           <Form.Item
             name="tableId"
             label="数据表"
-            rules={[{ required: true, message: '请选择数据表' }]}
+            rules={[requiredRule('请选择数据表')]}
           >
             <Select
               options={draft.tables
@@ -1183,7 +1181,7 @@ export function FormDesigner({
           <Form.Item
             name="displayName"
             label="表单名称"
-            rules={[{ required: true, message: '请输入表单名称' }]}
+            rules={[requiredRule('请输入表单名称')]}
           >
             <Input placeholder="客户表单" maxLength={40} />
           </Form.Item>
@@ -1204,7 +1202,7 @@ export function FormDesigner({
           <Form.Item
             name="childTableId"
             label="子表"
-            rules={[{ required: true, message: '请选择子表' }]}
+            rules={[requiredRule('请选择子表')]}
           >
             <Select
               options={subformTables.map((item) => ({
@@ -1225,14 +1223,14 @@ export function FormDesigner({
           <Form.Item
             name="displayName"
             label="显示名称"
-            rules={[{ required: true, message: '请输入显示名称' }]}
+            rules={[requiredRule('请输入显示名称')]}
           >
             <Input maxLength={40} />
           </Form.Item>
           <Form.Item
             name="fieldIds"
             label="展示列"
-            rules={[{ required: true, message: '请选择展示列' }]}
+            rules={[requiredRule('请选择展示列')]}
           >
             <Select
               mode="multiple"

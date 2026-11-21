@@ -23,7 +23,7 @@ import {
   uniqueCode,
   type ConditionField
 } from '@daos/designer';
-import { EmptyState, tokens } from '@daos/ui';
+import { CODE_PATTERN, EmptyState, tokens } from '@daos/ui';
 import { componentFor } from '@daos/renderer';
 import type {
   AggregateFunction,
@@ -40,8 +40,6 @@ import type {
   ViewFilter,
   ViewHaving
 } from '@daos/metadata';
-
-const CODE_PATTERN = /^[a-z][a-z0-9_]{0,31}$/;
 
 const AGGREGATE_FUNCTIONS: Array<{ value: AggregateFunction; label: string }> = [
   { value: 'count', label: '计数' },

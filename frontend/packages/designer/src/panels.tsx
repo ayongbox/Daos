@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Card, Space, Switch, Typography } from 'antd';
-import { tokens } from '@daos/ui';
+import { Card, Input, InputNumber, Select, Space, Switch, Typography } from 'antd';
+import { tokens, type UiSize } from '@daos/ui';
 
 export interface PropertyPanelProps {
   title?: ReactNode;
@@ -52,6 +52,140 @@ export function PanelField({ label, layout = 'top', labelWidth = 120, children }
       </Typography.Text>
       <div style={{ marginTop: 4 }}>{children}</div>
     </div>
+  );
+}
+
+export interface PanelInputProps {
+  label: ReactNode;
+  layout?: 'top' | 'inline';
+  labelWidth?: number;
+  size?: UiSize;
+  value?: string | null;
+  placeholder?: string;
+  maxLength?: number;
+  disabled?: boolean;
+  /** 设置行数时渲染多行文本。 */
+  rows?: number;
+  onChange?: (value: string) => void;
+}
+
+/** 面板输入行：PanelField + 输入控件的收敛，值以字符串回调。 */
+export function PanelInput({
+  label,
+  layout,
+  labelWidth,
+  size,
+  value,
+  placeholder,
+  maxLength,
+  disabled,
+  rows,
+  onChange
+}: PanelInputProps) {
+  return (
+    <PanelField label={label} layout={layout} labelWidth={labelWidth}>
+      {rows ? (
+        <Input.TextArea
+          rows={rows}
+          size={size}
+          value={value ?? ''}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          disabled={disabled}
+          onChange={(event) => onChange?.(event.target.value)}
+        />
+      ) : (
+        <Input
+          size={size}
+          value={value ?? ''}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          disabled={disabled}
+          onChange={(event) => onChange?.(event.target.value)}
+        />
+      )}
+    </PanelField>
+  );
+}
+
+export interface PanelSelectProps<T extends string | number> {
+  label: ReactNode;
+  layout?: 'top' | 'inline';
+  labelWidth?: number;
+  size?: UiSize;
+  value?: T | null;
+  options: Array<{ label: ReactNode; value: T }>;
+  placeholder?: string;
+  disabled?: boolean;
+  onChange?: (value: T) => void;
+}
+
+/** 面板下拉行：PanelField + Select 的收敛，选项值类型由调用方锁定。 */
+export function PanelSelect<T extends string | number>({
+  label,
+  layout,
+  labelWidth,
+  size,
+  value,
+  options,
+  placeholder,
+  disabled,
+  onChange
+}: PanelSelectProps<T>) {
+  return (
+    <PanelField label={label} layout={layout} labelWidth={labelWidth}>
+      <Select<T>
+        style={{ width: '100%' }}
+        size={size}
+        value={value ?? undefined}
+        options={options}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={(next) => onChange?.(next)}
+      />
+    </PanelField>
+  );
+}
+
+export interface PanelNumberProps {
+  label: ReactNode;
+  layout?: 'top' | 'inline';
+  labelWidth?: number;
+  size?: UiSize;
+  value?: number | null;
+  min?: number;
+  max?: number;
+  placeholder?: string;
+  disabled?: boolean;
+  onChange?: (value: number | null) => void;
+}
+
+/** 面板数值行：PanelField + InputNumber 的收敛。 */
+export function PanelNumber({
+  label,
+  layout,
+  labelWidth,
+  size,
+  value,
+  min,
+  max,
+  placeholder,
+  disabled,
+  onChange
+}: PanelNumberProps) {
+  return (
+    <PanelField label={label} layout={layout} labelWidth={labelWidth}>
+      <InputNumber
+        style={{ width: '100%' }}
+        size={size}
+        value={value ?? null}
+        min={min}
+        max={max}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={(next) => onChange?.(next)}
+      />
+    </PanelField>
   );
 }
 

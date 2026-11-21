@@ -3,9 +3,8 @@ import { App as AntApp, Button, Card, Popconfirm, Space, Table, Tag, Typography 
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { EmptyState, tokens } from '@daos/ui';
-import { ApiError } from '@daos/sdk';
 import type { SchemaApp } from '@daos/metadata';
-import { api, type AppSummary, type ReleaseView } from './api';
+import { api, errorText, type AppSummary, type ReleaseView } from './api';
 
 export interface ReleasePanelProps {
   /** 当前应用草稿，用于关联发布与回滚操作。 */
@@ -23,9 +22,8 @@ export function ReleasePanel({ app, summary, onRefreshSummary }: ReleasePanelPro
   const [loading, setLoading] = useState(false);
 
   function showError(cause: unknown) {
-    // 401 由全局会话失效事件统一处理并回到登录页，不再叠加提示
-    if (cause instanceof ApiError && cause.status === 401) return;
-    message.error(cause instanceof Error ? cause.message : '请求失败');
+    const text = errorText(cause);
+    if (text) message.error(text);
   }
 
   async function loadReleases() {

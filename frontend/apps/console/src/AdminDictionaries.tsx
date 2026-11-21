@@ -15,10 +15,10 @@ import {
   Typography
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { EmptyState, SkeletonCard, tokens, ToolbarRow } from '@daos/ui';
-import { ApiError } from '@daos/sdk';
+import { EmptyState, SkeletonCard, requiredRule, tokens, ToolbarRow } from '@daos/ui';
 import {
   api,
+  errorText,
   type AppSummary,
   type DictionaryItemInput,
   type DictionaryView
@@ -52,9 +52,8 @@ export function AdminDictionaries() {
   const rowKeyRef = useRef(0);
 
   function showError(cause: unknown) {
-    // 401 由全局会话失效事件统一处理并回到登录页，不再叠加提示
-    if (cause instanceof ApiError && cause.status === 401) return;
-    message.error(cause instanceof Error ? cause.message : '请求失败');
+    const text = errorText(cause);
+    if (text) message.error(text);
   }
 
   useEffect(() => {
@@ -401,7 +400,7 @@ export function AdminDictionaries() {
                     <Form.Item
                       name="code"
                       label="编码"
-                      rules={[{ required: true, message: '请输入字典编码' }]}
+                      rules={[requiredRule('请输入字典编码')]}
                     >
                       <Input
                         placeholder="order_status"
@@ -411,7 +410,7 @@ export function AdminDictionaries() {
                     <Form.Item
                       name="name"
                       label="名称"
-                      rules={[{ required: true, message: '请输入字典名称' }]}
+                      rules={[requiredRule('请输入字典名称')]}
                     >
                       <Input placeholder="订单状态" maxLength={40} />
                     </Form.Item>

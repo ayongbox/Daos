@@ -17,7 +17,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { EmptyState, ErrorState, SkeletonCard, SkeletonTable, tokens } from '@daos/ui';
+import { EmptyState, ErrorState, SkeletonCard, SkeletonTable, requiredRule, tokens } from '@daos/ui';
 import {
   FormControl,
   SubformEditor,
@@ -38,6 +38,7 @@ import type {
 } from '@daos/metadata';
 import {
   api,
+  errorText,
   type FormRecordDetail,
   type FormRenderResult,
   type FormSummary,
@@ -475,7 +476,7 @@ function renderNode(
         name={node.fieldCode}
         label={label}
         required={state.required}
-        rules={state.required ? [{ required: true, message: `请填写${label}` }] : undefined}
+        rules={state.required ? [requiredRule(`请填写${label}`)] : undefined}
         style={{ marginBottom: 16 }}
       >
         <FormControl
@@ -583,8 +584,8 @@ export function FormRuntime({
   }, [appId, formCode, recordId, embedded]);
 
   function showError(cause: unknown) {
-    if (cause instanceof ApiError && cause.status === 401) return;
-    message.error(cause instanceof Error ? cause.message : '请求失败');
+    const text = errorText(cause);
+    if (text) message.error(text);
   }
 
   const leaves = useMemo(() => (result ? mainFieldNodes(result.tree.nodes) : []), [result]);

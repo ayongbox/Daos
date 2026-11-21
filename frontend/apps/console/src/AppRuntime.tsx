@@ -23,10 +23,10 @@ import {
   StatCards,
   tokens
 } from '@daos/ui';
-import { ApiError } from '@daos/sdk';
 import type { SchemaApp } from '@daos/metadata';
 import {
   api,
+  errorText,
   type FormRecordDetail,
   type FormSummary,
   type MenuSummary,
@@ -154,9 +154,8 @@ function MetricsBlock({ appId, viewCode }: { appId: string; viewCode: string }) 
         }
       })
       .catch((cause) => {
-        if (!cancelled && !(cause instanceof ApiError && cause.status === 401)) {
-          setLoadError(cause instanceof Error ? cause.message : '指标加载失败');
-        }
+        const text = errorText(cause, '指标加载失败');
+        if (!cancelled && text) setLoadError(text);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -402,8 +401,8 @@ function ViewRuntime({
         if (!cancelled) setDetail(value);
       })
       .catch((cause) => {
-        if (cancelled || (cause instanceof ApiError && cause.status === 401)) return;
-        setLoadError(cause instanceof Error ? cause.message : '视图加载失败');
+        const text = errorText(cause, '视图加载失败');
+        if (!cancelled && text) setLoadError(text);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -433,8 +432,8 @@ function ViewRuntime({
         }
       })
       .catch((cause) => {
-        if (cancelled || (cause instanceof ApiError && cause.status === 401)) return;
-        setLoadError(cause instanceof Error ? cause.message : '数据加载失败');
+        const text = errorText(cause, '数据加载失败');
+        if (!cancelled && text) setLoadError(text);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -456,9 +455,8 @@ function ViewRuntime({
         if (!cancelled) setSummary(value);
       })
       .catch((cause) => {
-        if (!cancelled && !(cause instanceof ApiError && cause.status === 401)) {
-          message.error(cause instanceof Error ? cause.message : '汇总数据加载失败');
-        }
+        const text = errorText(cause, '汇总数据加载失败');
+        if (!cancelled && text) message.error(text);
       });
     return () => {
       cancelled = true;
@@ -477,9 +475,8 @@ function ViewRuntime({
         if (!cancelled) setBoardPage(value);
       })
       .catch((cause) => {
-        if (!cancelled && !(cause instanceof ApiError && cause.status === 401)) {
-          message.error(cause instanceof Error ? cause.message : '看板数据加载失败');
-        }
+        const text = errorText(cause, '看板数据加载失败');
+        if (!cancelled && text) message.error(text);
       });
     return () => {
       cancelled = true;
@@ -712,8 +709,8 @@ export function AppRuntime({
       .catch((cause) => {
         if (cancelled) return;
         setRuntimeMenus([]);
-        if (cause instanceof ApiError && cause.status === 401) return;
-        setMenuError(cause instanceof Error ? cause.message : '菜单加载失败');
+        const text = errorText(cause, '菜单加载失败');
+        if (text) setMenuError(text);
       });
     return () => {
       cancelled = true;

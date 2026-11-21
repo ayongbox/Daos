@@ -6,16 +6,14 @@ import {
   Card,
   Divider,
   Form,
-  Input,
-  InputNumber,
   Select,
   Space,
   Switch,
   Tag,
   Typography
 } from 'antd';
-import { CanvasItemShell, PanelField } from '@daos/designer';
-import { EmptyState, ModalForm, tokens } from '@daos/ui';
+import { CanvasItemShell, PanelField, PanelInput, PanelNumber, PanelSelect } from '@daos/designer';
+import { EmptyState, ModalForm, requiredRule, tokens } from '@daos/ui';
 import type { SchemaApp, SchemaForm, SchemaMenu, SchemaTable, SchemaView } from '@daos/metadata';
 import { AppIcon, AppIconPicker } from './appIcons';
 import {
@@ -259,17 +257,17 @@ export function PageDesigner({
               ) : null}
 
               <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                <PanelField label="页面名称" layout="inline">
-                  <Input
-                    value={selected.menu.displayName}
-                    onChange={(event) =>
-                      patchMenu(selected.menu.id, (menu) => ({
-                        ...menu,
-                        displayName: event.target.value
-                      }))
-                    }
-                  />
-                </PanelField>
+                <PanelInput
+                  label="页面名称"
+                  layout="inline"
+                  value={selected.menu.displayName}
+                  onChange={(displayName) =>
+                    patchMenu(selected.menu.id, (menu) => ({
+                      ...menu,
+                      displayName
+                    }))
+                  }
+                />
 
                 <PanelField label="页面图标" layout="inline">
                   <AppIconPicker
@@ -287,57 +285,55 @@ export function PageDesigner({
                   </Space>
                 </PanelField>
 
-                <PanelField label="绑定视图" layout="inline">
-                  <Select
-                    style={{ width: '100%' }}
-                    value={selected.view?.id}
-                    placeholder="选择视图"
-                    options={(app.views ?? [])
-                      .filter(
-                        (view) => !view.deleted && view.tableId === selected.table?.id
-                      )
-                      .map((view) => ({ value: view.id, label: view.displayName }))}
-                    onChange={(viewId) =>
-                      patchMenu(selected.menu.id, (menu) => ({
-                        ...menu,
-                        menuType: 'VIEW',
-                        targetId: viewId
-                      }))
-                    }
-                  />
-                </PanelField>
+                <PanelSelect
+                  label="绑定视图"
+                  layout="inline"
+                  value={selected.view?.id ?? null}
+                  placeholder="选择视图"
+                  options={(app.views ?? [])
+                    .filter(
+                      (view) => !view.deleted && view.tableId === selected.table?.id
+                    )
+                    .map((view) => ({ value: view.id, label: view.displayName }))}
+                  onChange={(viewId) =>
+                    patchMenu(selected.menu.id, (menu) => ({
+                      ...menu,
+                      menuType: 'VIEW',
+                      targetId: viewId
+                    }))
+                  }
+                />
 
-                <PanelField label="绑定表单" layout="inline">
-                  <Select
-                    style={{ width: '100%' }}
-                    value={selected.form?.id}
-                    placeholder="选择表单"
-                    options={app.forms
-                      .filter(
-                        (form) => !form.deleted && form.tableId === selected.table?.id
-                      )
-                      .map((form) => ({ value: form.id, label: form.displayName }))}
-                    onChange={(formId) =>
-                      patchMenu(selected.menu.id, (menu) => ({
-                        ...menu,
-                        ext: { ...menu.ext, formId }
-                      }))
-                    }
-                  />
-                </PanelField>
+                <PanelSelect
+                  label="绑定表单"
+                  layout="inline"
+                  value={selected.form?.id ?? null}
+                  placeholder="选择表单"
+                  options={app.forms
+                    .filter(
+                      (form) => !form.deleted && form.tableId === selected.table?.id
+                    )
+                    .map((form) => ({ value: form.id, label: form.displayName }))}
+                  onChange={(formId) =>
+                    patchMenu(selected.menu.id, (menu) => ({
+                      ...menu,
+                      ext: { ...menu.ext, formId }
+                    }))
+                  }
+                />
 
-                <PanelField label="排序" layout="inline">
-                  <InputNumber
-                    min={0}
-                    value={selected.menu.sortOrder}
-                    onChange={(value) =>
-                      patchMenu(selected.menu.id, (menu) => ({
-                        ...menu,
-                        sortOrder: value ?? menu.sortOrder
-                      }))
-                    }
-                  />
-                </PanelField>
+                <PanelNumber
+                  label="排序"
+                  layout="inline"
+                  min={0}
+                  value={selected.menu.sortOrder}
+                  onChange={(value) =>
+                    patchMenu(selected.menu.id, (menu) => ({
+                      ...menu,
+                      sortOrder: value ?? menu.sortOrder
+                    }))
+                  }
+                />
 
                 <PanelField label="运行端可见" layout="inline">
                   <Switch
@@ -448,60 +444,62 @@ export function PageDesigner({
                             style={{ width: '100%', marginTop: 10 }}
                             onClick={(event) => event.stopPropagation()}
                           >
-                            <PanelField label="标题" layout="inline" labelWidth={72}>
-                              <Input
-                                size="small"
-                                value={block.title}
-                                placeholder="组件的显示标题"
-                                onChange={(event) =>
-                                  patchBlock(block.id, { title: event.target.value })
-                                }
-                              />
-                            </PanelField>
+                            <PanelInput
+                              label="标题"
+                              layout="inline"
+                              labelWidth={72}
+                              size="small"
+                              value={block.title}
+                              placeholder="组件的显示标题"
+                              onChange={(title) =>
+                                patchBlock(block.id, { title })
+                              }
+                            />
 
                             {block.type === 'text' ? (
-                              <PanelField label="内容" layout="inline" labelWidth={72}>
-                                <Input.TextArea
-                                  rows={3}
-                                  value={block.text}
-                                  placeholder="页面说明、操作指引等"
-                                  onChange={(event) =>
-                                    patchBlock(block.id, { text: event.target.value })
-                                  }
-                                />
-                              </PanelField>
+                              <PanelInput
+                                label="内容"
+                                layout="inline"
+                                labelWidth={72}
+                                rows={3}
+                                value={block.text}
+                                placeholder="页面说明、操作指引等"
+                                onChange={(text) =>
+                                  patchBlock(block.id, { text })
+                                }
+                              />
                             ) : block.type === 'form' ? (
-                              <PanelField label="表单" layout="inline" labelWidth={72}>
-                                <Select
-                                  size="small"
-                                  style={{ width: '100%' }}
-                                  value={block.formId}
-                                  placeholder="选择表单"
-                                  options={app.forms
-                                    .filter((form) => !form.deleted)
-                                    .map((form) => ({
-                                      value: form.id,
-                                      label: `${form.displayName} · ${form.code}`
-                                    }))}
-                                  onChange={(formId) => patchBlock(block.id, { formId })}
-                                />
-                              </PanelField>
+                              <PanelSelect
+                                label="表单"
+                                layout="inline"
+                                labelWidth={72}
+                                size="small"
+                                value={block.formId}
+                                placeholder="选择表单"
+                                options={app.forms
+                                  .filter((form) => !form.deleted)
+                                  .map((form) => ({
+                                    value: form.id,
+                                    label: `${form.displayName} · ${form.code}`
+                                  }))}
+                                onChange={(formId) => patchBlock(block.id, { formId })}
+                              />
                             ) : (
-                              <PanelField label="视图" layout="inline" labelWidth={72}>
-                                <Select
-                                  size="small"
-                                  style={{ width: '100%' }}
-                                  value={block.viewId}
-                                  placeholder="选择视图"
-                                  options={(app.views ?? [])
-                                    .filter((view) => !view.deleted)
-                                    .map((view) => ({
-                                      value: view.id,
-                                      label: `${view.displayName} · ${view.code}`
-                                    }))}
-                                  onChange={(viewId) => patchBlock(block.id, { viewId })}
-                                />
-                              </PanelField>
+                              <PanelSelect
+                                label="视图"
+                                layout="inline"
+                                labelWidth={72}
+                                size="small"
+                                value={block.viewId}
+                                placeholder="选择视图"
+                                options={(app.views ?? [])
+                                  .filter((view) => !view.deleted)
+                                  .map((view) => ({
+                                    value: view.id,
+                                    label: `${view.displayName} · ${view.code}`
+                                  }))}
+                                onChange={(viewId) => patchBlock(block.id, { viewId })}
+                              />
                             )}
                           </Space>
                         ) : null}
@@ -533,7 +531,7 @@ export function PageDesigner({
           <Form.Item
             name="tableId"
             label="数据表"
-            rules={[{ required: true, message: '请选择数据表' }]}
+            rules={[requiredRule('请选择数据表')]}
             extra="系统会补齐该表的默认表单、默认列表和默认菜单"
           >
             <Select

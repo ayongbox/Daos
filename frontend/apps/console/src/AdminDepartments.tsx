@@ -10,9 +10,8 @@ import {
   Typography
 } from 'antd';
 import type { DataNode } from 'antd/es/tree';
-import { EmptyState, ModalForm, SkeletonCard, tokens } from '@daos/ui';
-import { ApiError } from '@daos/sdk';
-import { api, type DepartmentView } from './api';
+import { EmptyState, ModalForm, SkeletonCard, requiredRule, tokens } from '@daos/ui';
+import { api, errorText, type DepartmentView } from './api';
 
 interface DeptFormValues {
   code: string;
@@ -34,9 +33,8 @@ export function AdminDepartments() {
   const [deptForm] = Form.useForm<DeptFormValues>();
 
   function showError(cause: unknown) {
-    // 401 由全局会话失效事件统一处理并回到登录页，不再叠加提示
-    if (cause instanceof ApiError && cause.status === 401) return;
-    message.error(cause instanceof Error ? cause.message : '请求失败');
+    const text = errorText(cause);
+    if (text) message.error(text);
   }
 
   function refresh() {
@@ -218,14 +216,14 @@ export function AdminDepartments() {
             name="code"
             label="部门编码"
             extra={deptModal?.mode === 'rename' ? '部门编码创建后不可修改' : undefined}
-            rules={[{ required: true, message: '请输入部门编码' }]}
+            rules={[requiredRule('请输入部门编码')]}
           >
             <Input placeholder="sales" disabled={deptModal?.mode === 'rename'} />
           </Form.Item>
           <Form.Item
             name="name"
             label="部门名称"
-            rules={[{ required: true, message: '请输入部门名称' }]}
+            rules={[requiredRule('请输入部门名称')]}
           >
             <Input placeholder="销售部" maxLength={40} />
           </Form.Item>

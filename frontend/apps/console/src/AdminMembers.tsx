@@ -12,9 +12,8 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { ApiError } from '@daos/sdk';
-import { EmptyState, ModalForm, ToolbarRow } from '@daos/ui';
-import { api, type DepartmentView, type MemberStatus, type MemberView } from './api';
+import { EmptyState, ModalForm, ToolbarRow, requiredRule } from '@daos/ui';
+import { api, errorText, type DepartmentView, type MemberStatus, type MemberView } from './api';
 
 interface MemberFormValues {
   username: string;
@@ -35,9 +34,8 @@ export function AdminMembers() {
   const [memberForm] = Form.useForm<MemberFormValues>();
 
   function showError(cause: unknown) {
-    // 401 由全局会话失效事件统一处理并回到登录页，不再叠加提示
-    if (cause instanceof ApiError && cause.status === 401) return;
-    message.error(cause instanceof Error ? cause.message : '请求失败');
+    const text = errorText(cause);
+    if (text) message.error(text);
   }
 
   function refresh() {
@@ -182,7 +180,7 @@ export function AdminMembers() {
           <Form.Item
             name="username"
             label="账号"
-            rules={[{ required: true, message: '请输入账号' }]}
+            rules={[requiredRule('请输入账号')]}
           >
             <Input
               placeholder="zhangsan"
@@ -193,7 +191,7 @@ export function AdminMembers() {
           <Form.Item
             name="displayName"
             label="姓名"
-            rules={[{ required: true, message: '请输入姓名' }]}
+            rules={[requiredRule('请输入姓名')]}
           >
             <Input placeholder="张三" maxLength={40} />
           </Form.Item>
@@ -201,12 +199,7 @@ export function AdminMembers() {
             name="password"
             label={memberModal?.member ? '重置密码' : '初始密码'}
             extra={memberModal?.member ? '留空则不修改密码' : undefined}
-            rules={[
-              {
-                required: !memberModal?.member,
-                message: '请输入初始密码'
-              }
-            ]}
+            rules={[requiredRule('请输入初始密码', !memberModal?.member)]}
           >
             <Input.Password
               placeholder={memberModal?.member ? '留空则不修改' : '登录密码'}
@@ -226,7 +219,7 @@ export function AdminMembers() {
             <Form.Item
               name="status"
               label="状态"
-              rules={[{ required: true, message: '请选择状态' }]}
+              rules={[requiredRule('请选择状态')]}
             >
               <Select
                 options={[

@@ -1,4 +1,4 @@
-import { createApiClient } from '@daos/sdk';
+import { ApiError, createApiClient } from '@daos/sdk';
 import type { FieldConfig, FieldLogicalType, SchemaApp } from '@daos/metadata';
 import type { RelationOption, RenderNode, RenderTree, FileReference } from '@daos/renderer';
 import type { PageLayout } from './pageLayout';
@@ -431,3 +431,12 @@ export const api = {
   deleteDictionary: (appId: string, code: string) =>
     client.delete<void>(`/api/apps/${appId}/dictionaries/${encodeURIComponent(code)}`)
 };
+
+/**
+ * 统一错误文案：401 已由全局会话失效事件统一处理并回到登录页，
+ * 返回 null 表示调用方无需再叠加提示。
+ */
+export function errorText(cause: unknown, fallback = '请求失败'): string | null {
+  if (cause instanceof ApiError && cause.status === 401) return null;
+  return cause instanceof Error ? cause.message : fallback;
+}

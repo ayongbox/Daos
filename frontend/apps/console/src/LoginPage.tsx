@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, Form, Input, Typography } from 'antd';
-import { tokens } from '@daos/ui';
+import { requiredRule, tokens } from '@daos/ui';
 import { api, tokenStore } from './api';
 
 interface LoginValues {
@@ -73,13 +73,13 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
           </Typography.Paragraph>
 
           <Form<LoginValues> layout="vertical" onFinish={submit} requiredMark={false}>
-            <Form.Item name="tenantId" label="租户" rules={[{ required: true, message: '请输入租户' }]}>
+            <Form.Item name="tenantId" label="租户" rules={[requiredRule('请输入租户')]}>
               <Input placeholder="tenant code" autoComplete="organization" />
             </Form.Item>
-            <Form.Item name="username" label="账号" rules={[{ required: true, message: '请输入账号' }]}>
+            <Form.Item name="username" label="账号" rules={[requiredRule('请输入账号')]}>
               <Input placeholder="username" autoComplete="username" />
             </Form.Item>
-            <Form.Item name="password" label="密码" rules={[{ required: true, message: '请输入密码' }]}>
+            <Form.Item name="password" label="密码" rules={[requiredRule('请输入密码')]}>
               <Input.Password autoComplete="current-password" />
             </Form.Item>
             {error ? (

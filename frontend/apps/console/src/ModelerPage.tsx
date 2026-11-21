@@ -21,7 +21,7 @@ import {
   Typography
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { DetailDrawer, EmptyState, ModalForm, PageHeader, SkeletonCard, tokens } from '@daos/ui';
+import { DetailDrawer, EmptyState, ModalForm, PageHeader, SkeletonCard, codeRules, requiredRule, tokens } from '@daos/ui';
 import { AppShell, type AppNavNode } from '@daos/app-shell';
 import { ApiError } from '@daos/sdk';
 import { FIELD_TYPE_LABELS } from '@daos/metadata';
@@ -40,6 +40,7 @@ import type {
 } from '@daos/metadata';
 import {
   api,
+  errorText,
   type AppSummary,
   type FieldTypeTemplate,
   type MigrationPlan,
@@ -58,7 +59,6 @@ import { ReleasePanel } from './ReleasePanel';
 import { ViewDesigner } from './ViewDesigner';
 import { scaffoldTablePage } from './pageScaffold';
 
-const CODE_PATTERN = /^[a-z][a-z0-9_]{0,31}$/;
 
 /**
  * 全局导航树：顶部全局栏展示六个顶层模块，左侧应用导航展示完整分组树，两处联动切换。
@@ -427,9 +427,8 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   }, [appId]);
 
   function showError(cause: unknown) {
-    // 401 由全局会话失效事件统一处理并回到登录页，不再叠加提示
-    if (cause instanceof ApiError && cause.status === 401) return;
-    message.error(cause instanceof Error ? cause.message : '请求失败');
+    const text = errorText(cause);
+    if (text) message.error(text);
   }
 
   /** 切换应用或返回应用列表；未保存时先确认，避免草稿丢失。 */
@@ -1414,7 +1413,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
           <Form.Item name="icon" label="应用图标">
             <AppIconPicker />
           </Form.Item>
-          <Form.Item name="displayName" label="应用名称" rules={[{ required: true, message: '请输入应用名称' }]}>
+          <Form.Item name="displayName" label="应用名称" rules={[requiredRule('请输入应用名称')]}>
             <Input placeholder="客户管理" maxLength={40} />
           </Form.Item>
           <Form.Item name="description" label="描述">
@@ -1433,14 +1432,11 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
             name="code"
             label="表编码"
             extra={tableModal?.tableId ? '表编码是物理标识，创建后不可修改' : undefined}
-            rules={[
-              { required: true, message: '请输入表编码' },
-              { pattern: CODE_PATTERN, message: '小写字母开头，可含数字与下划线，最长 32 位' }
-            ]}
+            rules={codeRules('请输入表编码')}
           >
             <Input placeholder="crm_customer" disabled={Boolean(tableModal?.tableId)} />
           </Form.Item>
-          <Form.Item name="displayName" label="表名称" rules={[{ required: true, message: '请输入表名称' }]}>
+          <Form.Item name="displayName" label="表名称" rules={[requiredRule('请输入表名称')]}>
             <Input placeholder="客户" />
           </Form.Item>
       </ModalForm>
@@ -1477,17 +1473,14 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
             name="displayName"
             label="字段名称"
             style={{ marginTop: 8 }}
-            rules={[{ required: true, message: '请输入字段名称' }]}
+            rules={[requiredRule('请输入字段名称')]}
           >
             <Input placeholder="客户名称" />
           </Form.Item>
           <Form.Item
             name="code"
             label="字段编码"
-            rules={[
-              { required: true, message: '请输入字段编码' },
-              { pattern: CODE_PATTERN, message: '小写字母开头，可含数字与下划线，最长 32 位' }
-            ]}
+            rules={codeRules('请输入字段编码')}
           >
             <Input placeholder="customer_name" />
           </Form.Item>
@@ -1495,7 +1488,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
             name="logicalType"
             label="字段类型"
             extra="切换类型会重置该类型的配置项"
-            rules={[{ required: true, message: '请选择类型' }]}
+            rules={[requiredRule('请选择类型')]}
           >
             <Select
               showSearch
@@ -1531,14 +1524,14 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 label="公式表达式"
                 extra="使用 {字段编码} 引用同表字段，支持 +、-、*、/、括号和 ROUND"
                 style={{ marginTop: 8 }}
-                rules={[{ required: true, message: '请输入公式表达式' }]}
+                rules={[requiredRule('请输入公式表达式')]}
               >
                 <Input.TextArea rows={3} placeholder="{quantity} * {unit_price}" />
               </Form.Item>
               <Form.Item
                 name="resultType"
                 label="结果类型"
-                rules={[{ required: true, message: '请选择结果类型' }]}
+                rules={[requiredRule('请选择结果类型')]}
               >
                 <Select
                   options={[
@@ -1553,7 +1546,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               <Form.Item
                 name="precision"
                 label="小数位数"
-                rules={[{ required: true, message: '请设置小数位数' }]}
+                rules={[requiredRule('请设置小数位数')]}
               >
                 <InputNumber min={0} max={20} precision={0} style={{ width: '100%' }} />
               </Form.Item>
@@ -1571,7 +1564,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 label="关联字段"
                 extra="仅显示其他表中关联到当前表的字段"
                 style={{ marginTop: 8 }}
-                rules={[{ required: true, message: '请选择关联字段' }]}
+                rules={[requiredRule('请选择关联字段')]}
               >
                 <Select
                   showSearch
@@ -1589,7 +1582,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 label="来源字段"
                 extra={selectedAggregate === 'COUNT' ? 'COUNT 时可不选择来源字段' : undefined}
                 dependencies={['aggregate']}
-                rules={[{ required: selectedAggregate !== 'COUNT', message: '请选择来源字段' }]}
+                rules={[requiredRule('请选择来源字段', selectedAggregate !== 'COUNT')]}
               >
                 <Select
                   allowClear
@@ -1605,7 +1598,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               <Form.Item
                 name="aggregate"
                 label="聚合方式"
-                rules={[{ required: true, message: '请选择聚合方式' }]}
+                rules={[requiredRule('请选择聚合方式')]}
               >
                 <Select
                   options={[
@@ -1620,7 +1613,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               <Form.Item
                 name="precision"
                 label="小数位数"
-                rules={[{ required: true, message: '请设置小数位数' }]}
+                rules={[requiredRule('请设置小数位数')]}
               >
                 <InputNumber min={0} max={20} precision={0} style={{ width: '100%' }} />
               </Form.Item>
@@ -1666,11 +1659,11 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
           <Form.Item
             name="name"
             label="索引名"
-            rules={[{ required: true, message: '请输入索引名' }, { pattern: CODE_PATTERN, message: '小写字母开头，最长 32 位' }]}
+            rules={codeRules('请输入索引名')}
           >
             <Input placeholder="idx_customer_name" />
           </Form.Item>
-          <Form.Item name="columns" label="字段" rules={[{ required: true, message: '请选择字段' }]}>
+          <Form.Item name="columns" label="字段" rules={[requiredRule('请选择字段')]}>
             <Select
               mode="multiple"
               options={(selectedTable?.fields ?? []).map((field) => ({
@@ -1691,13 +1684,13 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
         onSubmit={submitRelation}
         onCancel={() => setRelationModal(false)}
       >
-          <Form.Item name="code" label="关联编码" rules={[{ required: true, pattern: CODE_PATTERN }]}>
+          <Form.Item name="code" label="关联编码" rules={codeRules('请输入关联编码')}>
             <Input placeholder="customer_owner" />
           </Form.Item>
-          <Form.Item name="displayName" label="关联名称" rules={[{ required: true, message: '请输入关联名称' }]}>
+          <Form.Item name="displayName" label="关联名称" rules={[requiredRule('请输入关联名称')]}>
             <Input placeholder="所属客户" />
           </Form.Item>
-          <Form.Item name="type" label="关联类型" rules={[{ required: true }]}>
+          <Form.Item name="type" label="关联类型" rules={[requiredRule('请选择关联类型')]}>
             <Select
               options={[
                 { value: 'MANY_TO_ONE', label: '多对一' },
@@ -1706,7 +1699,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               ]}
             />
           </Form.Item>
-          <Form.Item name="targetTableId" label="目标表" rules={[{ required: true, message: '请选择目标表' }]}>
+          <Form.Item name="targetTableId" label="目标表" rules={[requiredRule('请选择目标表')]}>
             <Select
               options={(draft?.tables ?? [])
                 .filter((table) => table.id !== selectedTableId)

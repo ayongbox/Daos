@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Form, Modal, type FormInstance } from 'antd';
+import type { Rule } from 'antd/es/form';
 
 /**
  * 表单交互组件：各页面「Modal + Form + 提交」样板的统一壳。
@@ -67,4 +68,23 @@ export function ModalForm({
       </Form>
     </Modal>
   );
+}
+
+/** 编码格式：小写字母开头，可含数字与下划线，最长 32 位。 */
+export const CODE_PATTERN = /^[a-z][a-z0-9_]{0,31}$/;
+
+/**
+ * 校验规则工厂：必填与编码两类高频规则统一收口，
+ * 提示句式只在这里定义，各表单不再散落手写 rule 对象。
+ */
+
+/** 必填规则：required 可传动态条件（如仅新建时必填）。 */
+export function requiredRule(message: string, required = true): Rule {
+  return { required, message };
+}
+
+/** 编码规则：固定格式校验，可叠加必填提示。 */
+export function codeRules(requiredMessage?: string): Rule[] {
+  const format: Rule = { pattern: CODE_PATTERN, message: '小写字母开头，可含数字与下划线，最长 32 位' };
+  return requiredMessage ? [requiredRule(requiredMessage), format] : [format];
 }
