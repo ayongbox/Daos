@@ -10,7 +10,6 @@ import {
   InputNumber,
   List,
   Modal,
-  Popconfirm,
   Select,
   Space,
   Switch,
@@ -21,7 +20,7 @@ import {
   Typography
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { DetailDrawer, EmptyState, ModalForm, PageHeader, SkeletonCard, codeRules, requiredRule, tokens } from '@daos/ui';
+import { DetailDrawer, EmptyState, ModalForm, SkeletonCard, codeRules, requiredRule, tokens } from '@daos/ui';
 import { AppShell, type AppNavNode } from '@daos/app-shell';
 import { ApiError } from '@daos/sdk';
 import { FIELD_TYPE_LABELS } from '@daos/metadata';
@@ -49,7 +48,8 @@ import {
 import { AdminDepartments } from './AdminDepartments';
 import { AdminDictionaries } from './AdminDictionaries';
 import { AdminMembers } from './AdminMembers';
-import { AppIcon, AppIconPicker } from './appIcons';
+import { AppCenter, type AppOpenTarget } from './AppCenter';
+import { AppIconPicker } from './appIcons';
 import { AppRuntime } from './AppRuntime';
 import { AppWorkbench } from './AppWorkbench';
 import { ComponentGallery } from './ComponentGallery';
@@ -58,6 +58,7 @@ import { PageDesigner } from './PageDesigner';
 import { ReleasePanel } from './ReleasePanel';
 import { ViewDesigner } from './ViewDesigner';
 import { scaffoldTablePage } from './pageScaffold';
+import { removeRecentApp, touchRecentApp } from './recentApps';
 
 
 /**
@@ -346,6 +347,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   const [appId, setAppId] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<NavKey>('apps');
   const [runtimeMenuId, setRuntimeMenuId] = useState<string | null>(null);
+  const [runtimeInitialMode, setRuntimeInitialMode] = useState<'runtime' | 'preview'>('runtime');
   const [draft, setDraft] = useState<SchemaApp | null>(null);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [fieldTypes, setFieldTypes] = useState<FieldTypeTemplate[]>([]);
@@ -436,9 +438,20 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     if (nextAppId === appId) return;
     if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
     if (nextAppId === null) refreshApps();
+    if (nextAppId !== null) touchRecentApp(nextAppId);
     setRuntimeMenuId(null);
     setSelectedKey(nextAppId === null ? 'apps' : 'home');
     setAppId(nextAppId);
+  }
+
+  /** 应用中心入口：设计进工作台，预览/运行打开运行端对应形态。 */
+  function openApp(targetAppId: string, target: AppOpenTarget) {
+    if (dirty && targetAppId !== appId && !window.confirm('当前草稿未保存，确认离开？')) return;
+    touchRecentApp(targetAppId);
+    setRuntimeMenuId(null);
+    setRuntimeInitialMode(target === 'preview' ? 'preview' : 'runtime');
+    setAppId(targetAppId);
+    setSelectedKey(target === 'design' ? 'home' : 'runtime');
   }
 
   function openNewField() {
@@ -536,6 +549,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     try {
       await api.deleteApp(id);
       deletedApps.current.add(id);
+      removeRecentApp(id);
       setApps((previous) => previous.filter((item) => item.id !== id));
       setAppId(null);
       setDraft(null);
@@ -1073,107 +1087,12 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       }
     >
       {selectedKey === 'apps' ? (
-            <Space direction="vertical" size={16} style={{ width: '100%' }}>
-              <PageHeader
-                title="我的应用"
-                description={`共 ${apps.length} 个应用，选择应用进入数据建模`}
-              />
-              {apps.length === 0 ? (
-                <Card>
-                  <EmptyState
-                    title="还没有应用"
-                    description="先创建一个应用，再进行数据建模。"
-                    action={
-                      <Button type="primary" onClick={() => setAppModal(true)}>
-                        新建应用
-                      </Button>
-                    }
-                  />
-                </Card>
-              ) : (
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-                    gap: 16
-                  }}
-                >
-                  {apps.map((app) => (
-                    <Card
-                      key={app.id}
-                      hoverable
-                      style={{ height: '100%' }}
-                      onClick={() => switchApp(app.id)}
-                    >
-                      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                        <AppIcon icon={app.icon} name={app.displayName} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <Typography.Text
-                              strong
-                              ellipsis
-                              style={{ flex: 1, minWidth: 0, fontSize: 15 }}
-                            >
-                              {app.displayName}
-                            </Typography.Text>
-                            <Popconfirm
-                              title="删除这个应用？"
-                              description="应用与表配置将不可恢复"
-                              okText="删除"
-                              cancelText="取消"
-                              okButtonProps={{ danger: true }}
-                              onConfirm={() => deleteApp(app.id)}
-                            >
-                              <Button
-                                type="text"
-                                size="small"
-                                danger
-                                style={{ flexShrink: 0 }}
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                删除
-                              </Button>
-                            </Popconfirm>
-                          </div>
-                          <Space size={4} style={{ marginTop: 6 }}>
-                            {app.activeReleaseVersion > 0 ? (
-                              <Tag color="green" style={{ marginInlineEnd: 0 }}>
-                                已发布 v{app.activeReleaseVersion}
-                              </Tag>
-                            ) : (
-                              <Tag style={{ marginInlineEnd: 0 }}>未发布</Tag>
-                            )}
-                            {app.changedSinceRelease ? (
-                              <Tag color="orange" style={{ marginInlineEnd: 0 }}>
-                                未发布改动
-                              </Tag>
-                            ) : null}
-                          </Space>
-                          <div
-                            style={{
-                              color: tokens.colorTextSecondary,
-                              fontSize: tokens.fontSizeSm,
-                              marginTop: 6,
-                              height: 20,
-                              lineHeight: '20px',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis'
-                            }}
-                          >
-                            {app.description?.trim() || '暂无描述'}
-                          </div>
-                        </div>
-                      </div>
-                      <Divider style={{ margin: '12px 0' }} />
-                      <div style={{ color: tokens.colorTextTertiary, fontSize: tokens.fontSizeSm }}>
-                        {app.tableCount} 张表
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </Space>
+            <AppCenter
+              apps={apps}
+              onCreate={() => setAppModal(true)}
+              onOpen={openApp}
+              onDelete={deleteApp}
+            />
           ) : selectedKey === 'admin-members' ? (
             <AdminMembers />
           ) : selectedKey === 'admin-departments' ? (
@@ -1228,7 +1147,12 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 />
               ) : selectedKey === 'runtime' ? (
                 /* 走到这里的前提是 draft 已按 appId 加载，二者生命周期一致 */
-                <AppRuntime appId={appId!} draft={draft} initialMenuId={runtimeMenuId} />
+                <AppRuntime
+                  appId={appId!}
+                  draft={draft}
+                  initialMenuId={runtimeMenuId}
+                  initialMode={runtimeInitialMode}
+                />
               ) : selectedKey === 'release' ? (
                 <ReleasePanel app={draft} summary={summary} onRefreshSummary={refreshApps} />
               ) : (

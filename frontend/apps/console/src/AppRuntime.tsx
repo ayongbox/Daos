@@ -672,14 +672,17 @@ function ViewRuntime({
 export function AppRuntime({
   appId,
   draft,
-  initialMenuId
+  initialMenuId,
+  initialMode
 }: {
   appId: string;
   draft?: SchemaApp;
   initialMenuId?: string | null;
+  /** 应用中心「预览 / 运行」入口决定的初始形态，进入后仍可手动切换。 */
+  initialMode?: 'runtime' | 'preview';
 }) {
   const { message } = AntApp.useApp();
-  const [mode, setMode] = useState<'runtime' | 'preview'>('runtime');
+  const [mode, setMode] = useState<'runtime' | 'preview'>(initialMode ?? 'runtime');
   const [runtimeMenus, setRuntimeMenus] = useState<MenuSummary[] | null>(null);
   const [publishedForms, setPublishedForms] = useState<FormSummary[]>([]);
   const [publishedViews, setPublishedViews] = useState<ViewSummary[]>([]);
