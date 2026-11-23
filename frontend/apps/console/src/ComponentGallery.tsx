@@ -19,10 +19,13 @@ import {
   EmptyState,
   ErrorState,
   ForbiddenState,
+  LabeledSelect,
   PageHeader,
+  SectionHeader,
   SkeletonCard,
   SkeletonTable,
   StatCards,
+  StatusTag,
   ToolbarRow,
   tokens
 } from '@daos/ui';
@@ -121,6 +124,7 @@ export function ComponentGallery() {
   const [condFieldId, setCondFieldId] = useState('amount');
   const [condOperator, setCondOperator] = useState<ConditionOperator>('gt');
   const [condValue, setCondValue] = useState<unknown>(100);
+  const [galleryStatus, setGalleryStatus] = useState<string | number>('all');
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -151,6 +155,7 @@ export function ComponentGallery() {
               title="还没有数据"
               description="轻量图标 + 一句引导 + 操作，不使用大面积色块。"
               action={<Button type="primary" onClick={() => message.info('已触发新建')}>立即创建</Button>}
+              secondaryAction={<Button onClick={() => message.info('已清除筛选')}>清除筛选</Button>}
             />
           </ComponentEntry>
           <ComponentEntry name="ErrorState" usage="加载失败">
@@ -181,6 +186,38 @@ export function ComponentGallery() {
                 description="一句话说明页面用途"
                 extra={<Button type="primary" size="small">主操作</Button>}
               />
+            </div>
+          </ComponentEntry>
+          <ComponentEntry name="LabeledSelect" usage="带 label 筛选">
+            <div style={{ padding: 16, background: tokens.colorBgLayout }}>
+              <LabeledSelect
+                label="发布状态"
+                value={galleryStatus}
+                width={208}
+                popupWidth={224}
+                onChange={setGalleryStatus}
+                options={[
+                  { value: 'all', label: '全部状态 (7)' },
+                  { value: 'released', label: '已发布 (3)' },
+                  { value: 'unreleased', label: '未发布 (4)' }
+                ]}
+              />
+            </div>
+          </ComponentEntry>
+          <ComponentEntry name="SectionHeader" usage="分区头">
+            <div style={{ padding: 16, background: tokens.colorBgLayout }}>
+              <SectionHeader title="最近使用" count={3} style={{ margin: 0 }} />
+            </div>
+          </ComponentEntry>
+          <ComponentEntry name="StatusTag" usage="语义状态">
+            <div style={{ padding: 16, background: tokens.colorBgLayout }}>
+              <Space size={8} wrap>
+                <StatusTag tone="success" dot>已发布</StatusTag>
+                <StatusTag tone="warning" dot>未发布</StatusTag>
+                <StatusTag tone="error" dot>校验失败</StatusTag>
+                <StatusTag tone="info">草稿</StatusTag>
+                <StatusTag tone="neutral">未分类</StatusTag>
+              </Space>
             </div>
           </ComponentEntry>
           <ComponentEntry name="ToolbarRow" usage="工具行">
@@ -320,9 +357,16 @@ export function ComponentGallery() {
           <Swatch name="colorPrimaryHover" value={tokens.colorPrimaryHover} />
           <Swatch name="colorPrimaryActive" value={tokens.colorPrimaryActive} />
           <Swatch name="colorPrimaryBg" value={tokens.colorPrimaryBg} />
+          <Swatch name="colorPrimaryBorder" value={tokens.colorPrimaryBorder} />
           <Swatch name="colorSuccess" value={tokens.colorSuccess} />
+          <Swatch name="colorSuccessBg" value={tokens.colorSuccessBg} />
+          <Swatch name="colorSuccessBorder" value={tokens.colorSuccessBorder} />
           <Swatch name="colorWarning" value={tokens.colorWarning} />
+          <Swatch name="colorWarningBg" value={tokens.colorWarningBg} />
+          <Swatch name="colorWarningBorder" value={tokens.colorWarningBorder} />
           <Swatch name="colorError" value={tokens.colorError} />
+          <Swatch name="colorErrorBg" value={tokens.colorErrorBg} />
+          <Swatch name="colorErrorBorder" value={tokens.colorErrorBorder} />
           <Swatch name="colorBgLayout" value={tokens.colorBgLayout} />
           <Swatch name="colorBgContainer" value={tokens.colorBgContainer} />
           <Swatch name="colorFillTertiary" value={tokens.colorFillTertiary} />
@@ -331,6 +375,36 @@ export function ComponentGallery() {
           <Swatch name="colorTextTertiary" value={tokens.colorTextTertiary} />
           <Swatch name="colorTextDisabled" value={tokens.colorTextDisabled} />
           <Swatch name="colorBorder" value={tokens.colorBorder} />
+        </div>
+      </div>
+
+      <div>
+        <SectionTitle title="深色代码坞" description="DDL / 迁移 SQL 专用深色色板，与页面浅色主题分离。" />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12, marginBottom: 16 }}>
+          <Swatch name="colorDockBg" value={tokens.colorDockBg} dark />
+          <Swatch name="colorDockSurface" value={tokens.colorDockSurface} dark />
+          <Swatch name="colorDockBorder" value={tokens.colorDockBorder} dark />
+          <Swatch name="colorDockText" value={tokens.colorDockText} dark />
+          <Swatch name="colorDockTextSecondary" value={tokens.colorDockTextSecondary} dark />
+          <Swatch name="colorDockTextTertiary" value={tokens.colorDockTextTertiary} dark />
+        </div>
+        <div
+          style={{
+            background: tokens.colorDockBg,
+            border: `1px solid ${tokens.colorDockBorder}`,
+            borderRadius: tokens.radiusMd,
+            padding: '12px 16px',
+            fontFamily: tokens.fontFamilyMono,
+            fontSize: tokens.fontSizeSm,
+            lineHeight: '22px'
+          }}
+        >
+          <div style={{ color: tokens.colorDockTextTertiary }}>-- forward</div>
+          <div style={{ color: tokens.colorDockText }}>
+            ALTER TABLE <span style={{ color: tokens.colorPrimaryHover }}>crm_contract</span> ADD COLUMN
+            amount DECIMAL(18, 2);
+          </div>
+          <div style={{ color: tokens.colorDockTextTertiary }}>-- rollback</div>
         </div>
       </div>
 

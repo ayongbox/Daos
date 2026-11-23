@@ -29,6 +29,72 @@ export interface AppSummary {
   changedSinceRelease: boolean;
   tableCount: number;
   updatedAt?: string | null;
+  /** 负责人（旧数据由服务端回填为创建人）。 */
+  owner?: string | null;
+  /** 业务域；为空表示未分类。 */
+  domain?: string | null;
+  /** 已归档：应用中心默认隐藏，运行端只读。 */
+  archived: boolean;
+}
+
+export type StorageModeValue = 'PHYSICAL' | 'JSON' | 'HYBRID';
+
+export interface QuotaUsage {
+  tables: number;
+  tablesLimit: number;
+  fields: number;
+  fieldsLimit: number;
+  indexes: number;
+  indexesLimit: number;
+  relations: number;
+  relationsLimit: number;
+}
+
+export interface SettingsRole {
+  code: string;
+  name: string;
+}
+
+export interface ReleaseBrief {
+  releaseVersion: number;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** 共享引用锁定的生效快照。 */
+export interface ShareRef {
+  snapshotId: string;
+  releaseVersion: number;
+}
+
+/** 应用设置视图，与服务端 AppService.AppSettings 一一对应。 */
+export interface AppSettingsSnapshot {
+  id: string;
+  code: string;
+  displayName: string;
+  description?: string | null;
+  icon?: string | null;
+  storageMode: StorageModeValue;
+  shareable: boolean;
+  defaultRoleCode?: string | null;
+  archived: boolean;
+  archivedAt?: string | null;
+  quota: QuotaUsage;
+  activeReleaseVersion: number;
+  changedSinceRelease: boolean;
+  latestRelease?: ReleaseBrief | null;
+  publishCount: number;
+  shareRef?: ShareRef | null;
+  roles: SettingsRole[];
+}
+
+export interface AppSettingsCommand {
+  displayName?: string;
+  description?: string | null;
+  icon?: string | null;
+  storageMode?: StorageModeValue;
+  shareable?: boolean;
+  defaultRoleCode?: string | null;
 }
 
 export interface HealthIssue {
@@ -318,10 +384,16 @@ export const api = {
   me: () => client.get<SessionInfo>('/api/auth/me'),
   logout: () => client.post<void>('/api/auth/logout'),
   listApps: () => client.get<AppSummary[]>('/api/apps'),
-  createApp: (body: { displayName: string; description?: string; icon?: string }) =>
+  createApp: (body: { code?: string; displayName: string; description?: string; icon?: string }) =>
     client.post<AppSummary>('/api/apps', body),
   deleteApp: (appId: string) => client.delete<void>(`/api/apps/${appId}`),
   appHealth: (appId: string) => client.get<AppHealthReport>(`/api/apps/${appId}/health`),
+  appSettings: (appId: string) =>
+    client.get<AppSettingsSnapshot>(`/api/apps/${appId}/settings`),
+  saveAppSettings: (appId: string, body: AppSettingsCommand) =>
+    client.put<SchemaApp>(`/api/apps/${appId}/settings`, body),
+  archiveApp: (appId: string) => client.post<SchemaApp>(`/api/apps/${appId}/archive`),
+  restoreApp: (appId: string) => client.post<SchemaApp>(`/api/apps/${appId}/restore`),
   fieldTypes: () => client.get<FieldTypeTemplate[]>('/api/meta/field-types'),
   draft: (appId: string) => client.get<SchemaApp>(`/api/apps/${appId}/schema/draft`),
   saveDraft: (appId: string, app: SchemaApp) =>

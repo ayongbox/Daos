@@ -1,5 +1,6 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { App as AntApp, Button, Card, Divider, Dropdown, Input, Segmented, Select, Tag, Tooltip } from 'antd';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { App as AntApp, Button, Card, Divider, Dropdown, Input, Segmented, Tag, Tooltip } from 'antd';
+import type { InputRef } from 'antd';
 import {
   CloseCircleOutlined,
   DeleteOutlined,
@@ -8,13 +9,19 @@ import {
   SearchOutlined,
   WarningOutlined
 } from '@ant-design/icons';
-import { EmptyState, ErrorState, tokens } from '@daos/ui';
+import {
+  EmptyState,
+  ErrorState,
+  LabeledSelect,
+  SectionHeader,
+  StatusTag,
+  tokens
+} from '@daos/ui';
 import dayjs from 'dayjs';
 import type { AppSummary } from './api';
 import { AppIcon } from './appIcons';
-import { listRecentAppIds } from './recentApps';
 
-const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+const MONO = tokens.fontFamilyMono;
 
 /** 卡片悬停操作按钮：26px 高、12px 字，与设计稿紧凑操作条一致。 */
 const ACT_BTN_STYLE = {
@@ -25,21 +32,26 @@ const ACT_BTN_STYLE = {
 } as const;
 
 /** 应用打开入口：设计进工作台，预览/运行分别打开运行端的两种形态。 */
-export type AppOpenTarget = 'design' | 'preview' | 'run';
+export type AppOpenTarget = 'design' | 'preview' | 'run' | 'settings';
 
 export type AppStatusFilter = 'all' | 'released' | 'unreleased' | 'changed';
 
-/** 画廊分组方式：按最近使用分两组，或按更新时间单组排列。 */
-export type AppGroupMode = 'recent' | 'updated';
+/** 画廊分组方式：按业务域分段，或按最近使用单组排列。 */
+export type AppGroupMode = 'domain' | 'recent';
 
 export interface AppCenterFilters {
   keyword: string;
   status: AppStatusFilter;
+  owner: string;
   group: AppGroupMode;
+  /** 是否显示已归档应用（默认隐藏）。 */
+  showArchived: boolean;
   filtering: boolean;
   setKeyword: (value: string) => void;
   setStatus: (value: AppStatusFilter) => void;
+  setOwner: (value: string) => void;
   setGroup: (value: AppGroupMode) => void;
+  setShowArchived: (value: boolean) => void;
   clear: () => void;
 }
 
@@ -47,18 +59,25 @@ export interface AppCenterFilters {
 export function useAppCenterFilters(): AppCenterFilters {
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<AppStatusFilter>('all');
-  const [group, setGroup] = useState<AppGroupMode>('recent');
+  const [owner, setOwner] = useState('all');
+  const [group, setGroup] = useState<AppGroupMode>('domain');
+  const [showArchived, setShowArchived] = useState(false);
   return {
     keyword,
     status,
+    owner,
     group,
-    filtering: keyword.trim() !== '' || status !== 'all',
+    showArchived,
+    filtering: keyword.trim() !== '' || status !== 'all' || owner !== 'all',
     setKeyword,
     setStatus,
+    setOwner,
     setGroup,
+    setShowArchived,
     clear: () => {
       setKeyword('');
       setStatus('all');
+      setOwner('all');
     }
   };
 }
@@ -82,7 +101,12 @@ function statusCount(apps: AppSummary[], status: AppStatusFilter): number {
   ).length;
 }
 
-function matches(app: AppSummary, keyword: string, status: AppStatusFilter): boolean {
+function matches(
+  app: AppSummary,
+  keyword: string,
+  status: AppStatusFilter,
+  owner: string
+): boolean {
   const text = keyword.trim().toLowerCase();
   const hitText =
     !text ||
@@ -94,47 +118,76 @@ function matches(app: AppSummary, keyword: string, status: AppStatusFilter): boo
     (status === 'released' && app.activeReleaseVersion > 0) ||
     (status === 'unreleased' && app.activeReleaseVersion === 0) ||
     (status === 'changed' && app.changedSinceRelease);
-  return hitText && hitStatus;
+  const hitOwner = owner === 'all' || app.owner === owner;
+  return hitText && hitStatus && hitOwner;
+}
+
+/** 工具栏负责人选项：只列出实际存在的负责人，并带应用数。 */
+function ownerOptions(apps: AppSummary[]) {
+  const counts = new Map<string, number>();
+  for (const app of apps) {
+    if (!app.owner) continue;
+    counts.set(app.owner, (counts.get(app.owner) ?? 0) + 1);
+  }
+  return [
+    { value: 'all', label: `全部负责人 (${apps.length})` },
+    ...[...counts.entries()]
+      .sort((left, right) => left[0].localeCompare(right[0], 'zh-Hans-CN'))
+      .map(([owner, count]) => ({ value: owner, label: `${owner} (${count})` }))
+  ];
 }
 
 /**
- * 画廊工具栏（外壳 48px 槽位）：搜索框、发布状态筛选、清除筛选、分组切换。
+ * 画廊工具栏（外壳 48px 槽位）：搜索框、发布状态筛选、负责人筛选、清除筛选、分组切换。
  * 新建入口按设计稿放在顶栏。
  */
 export function AppCenterToolbar({
   apps,
-  filters
+  filters,
+  focusSignal
 }: {
   apps: AppSummary[];
   filters: AppCenterFilters;
+  /** 递增信号：变化时聚焦搜索框（命令面板「搜索应用」使用）。 */
+  focusSignal?: number;
 }) {
+  const searchRef = useRef<InputRef>(null);
+  const archivedCount = apps.filter((app) => app.archived).length;
+
+  useEffect(() => {
+    if (focusSignal === undefined) return;
+    searchRef.current?.focus();
+  }, [focusSignal]);
+
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
       <Input
+        ref={searchRef}
         allowClear
         prefix={<SearchOutlined style={{ color: tokens.colorTextTertiary }} />}
-        placeholder="按名称或编码搜索"
+        placeholder="按名称或 code 搜索"
         style={{ width: 300 }}
         value={filters.keyword}
         onChange={(event) => filters.setKeyword(event.target.value)}
       />
-      <Select
+      <LabeledSelect
+        label="发布状态"
         value={filters.status}
-        style={{ width: 208 }}
-        onChange={(value) => filters.setStatus(value)}
-        popupMatchSelectWidth={224}
-        labelRender={({ label }) => (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ color: tokens.colorTextSecondary, fontSize: tokens.fontSizeSm }}>
-              发布状态
-            </span>
-            <span style={{ fontWeight: 500 }}>{label}</span>
-          </span>
-        )}
+        width={208}
+        popupWidth={224}
+        onChange={(value) => filters.setStatus(value as AppStatusFilter)}
         options={(Object.keys(STATUS_LABELS) as AppStatusFilter[]).map((key) => ({
           value: key,
           label: `${STATUS_LABELS[key]} (${statusCount(apps, key)})`
         }))}
+      />
+      <LabeledSelect
+        label="负责人"
+        value={filters.owner}
+        width={200}
+        popupWidth={224}
+        onChange={(value) => filters.setOwner(String(value))}
+        options={ownerOptions(apps)}
       />
       {filters.filtering ? (
         <Button type="text" size="small" icon={<CloseCircleOutlined />} onClick={filters.clear}>
@@ -142,12 +195,21 @@ export function AppCenterToolbar({
         </Button>
       ) : null}
       <div style={{ flex: 1 }} />
+      {archivedCount > 0 ? (
+        <Button
+          size="small"
+          type={filters.showArchived ? 'primary' : 'default'}
+          onClick={() => filters.setShowArchived(!filters.showArchived)}
+        >
+          {filters.showArchived ? '隐藏已归档' : `显示已归档 (${archivedCount})`}
+        </Button>
+      ) : null}
       <Segmented
         value={filters.group}
         onChange={(value) => filters.setGroup(value as AppGroupMode)}
         options={[
-          { label: '最近使用', value: 'recent' },
-          { label: '按更新时间', value: 'updated' }
+          { label: '按业务域', value: 'domain' },
+          { label: '按最近使用', value: 'recent' }
         ]}
       />
     </div>
@@ -156,15 +218,16 @@ export function AppCenterToolbar({
 
 /** 画廊状态条（外壳底部 32px 槽位）：应用总数、发布分布与待发布改动。 */
 export function AppCenterStatus({ apps }: { apps: AppSummary[] }) {
-  const released = apps.filter((app) => app.activeReleaseVersion > 0).length;
-  const changed = apps.filter((app) => app.changedSinceRelease).length;
+  const visible = apps.filter((app) => !app.archived);
+  const released = visible.filter((app) => app.activeReleaseVersion > 0).length;
+  const changed = visible.filter((app) => app.changedSinceRelease).length;
   return (
     <>
-      <span>{apps.length} 个应用</span>
+      <span>{visible.length} 个应用</span>
       <Divider type="vertical" style={{ margin: 0 }} />
       <span>{released} 个已发布</span>
       <Divider type="vertical" style={{ margin: 0 }} />
-      <span>{apps.length - released} 个未发布</span>
+      <span>{visible.length - released} 个未发布</span>
       {changed > 0 ? (
         <>
           <Divider type="vertical" style={{ margin: 0 }} />
@@ -180,6 +243,13 @@ export function AppCenterStatus({ apps }: { apps: AppSummary[] }) {
 
 /** 发布状态徽标：状态色圆点 + 文案，悬停出操作按钮时淡出。 */
 function StatusBadge({ app }: { app: AppSummary }) {
+  if (app.archived) {
+    return (
+      <StatusTag tone="warning" dot>
+        已归档
+      </StatusTag>
+    );
+  }
   const released = app.activeReleaseVersion > 0;
   return (
     <Tag
@@ -217,11 +287,13 @@ function StatusBadge({ app }: { app: AppSummary }) {
 function AppCard({
   app,
   onOpen,
-  onDelete
+  onDelete,
+  onRestore
 }: {
   app: AppSummary;
   onOpen: (appId: string, target: AppOpenTarget) => void;
   onDelete: (appId: string) => void;
+  onRestore: (appId: string) => void;
 }) {
   const { modal } = AntApp.useApp();
   const released = app.activeReleaseVersion > 0;
@@ -231,7 +303,7 @@ function AppCard({
       className="daos-appcard"
       style={{ height: '100%' }}
       styles={{ body: { padding: '20px 20px 18px' } }}
-      onClick={() => onOpen(app.id, 'design')}
+      onClick={() => onOpen(app.id, app.archived ? 'settings' : 'design')}
     >
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
         <AppIcon icon={app.icon} name={app.displayName} variant="neutral" />
@@ -269,6 +341,34 @@ function AppCard({
         >
           <StatusBadge app={app} />
           <div className="daos-appcard-acts" onClick={(event) => event.stopPropagation()}>
+            {app.archived ? (
+              <>
+                <Button
+                  size="small"
+                  style={ACT_BTN_STYLE}
+                  onClick={() => onOpen(app.id, 'settings')}
+                >
+                  设置
+                </Button>
+                <Button
+                  size="small"
+                  type="primary"
+                  style={ACT_BTN_STYLE}
+                  onClick={() =>
+                    modal.confirm({
+                      title: '恢复这个应用？',
+                      content: '恢复后应用重新出现在应用中心，运行端恢复可写。',
+                      okText: '恢复',
+                      cancelText: '取消',
+                      onOk: () => onRestore(app.id)
+                    })
+                  }
+                >
+                  恢复
+                </Button>
+              </>
+            ) : (
+              <>
             <Button size="small" style={ACT_BTN_STYLE} onClick={() => onOpen(app.id, 'design')}>
               设计
             </Button>
@@ -316,6 +416,8 @@ function AppCard({
                 aria-label="更多操作"
               />
             </Dropdown>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -340,7 +442,14 @@ function AppCard({
         <span style={{ fontFamily: MONO, fontSize: tokens.fontSizeSm }}>
           {released ? `v${app.activeReleaseVersion}` : '未发布'}
         </span>
-        {app.changedSinceRelease ? (
+        {app.archived ? (
+          <>
+            <span style={{ width: 1, height: 12, background: tokens.colorBorder, flexShrink: 0 }} />
+            <Tag style={{ marginInlineEnd: 0, height: 22, lineHeight: '20px', fontSize: tokens.fontSizeSm }}>
+              运行端只读
+            </Tag>
+          </>
+        ) : app.changedSinceRelease ? (
           <>
             <span style={{ width: 1, height: 12, background: tokens.colorBorder, flexShrink: 0 }} />
             <Tag
@@ -367,46 +476,89 @@ function AppCard({
         <span>
           更新于 {app.updatedAt ? dayjs(app.updatedAt).format('YYYY-MM-DD HH:mm') : '-'}
         </span>
+        {app.owner ? (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <span
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: '50%',
+                background: tokens.colorFillTertiary,
+                border: `1px solid ${tokens.colorBorder}`,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 11,
+                color: tokens.colorTextSecondary,
+                flexShrink: 0
+              }}
+            >
+              {app.owner.slice(0, 1).toUpperCase()}
+            </span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {app.owner}
+            </span>
+          </span>
+        ) : null}
       </div>
     </Card>
   );
 }
 
-/** 分区头：标题 + 等宽计数 + 横向发丝线。 */
-function SectionHeader({ title, count }: { title: string; count: number }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 36, margin: '22px 0 12px' }}>
-      <span style={{ fontSize: tokens.fontSizeMd, fontWeight: 600 }}>{title}</span>
-      <span style={{ fontFamily: MONO, fontSize: tokens.fontSizeSm, color: tokens.colorTextTertiary }}>
-        {count} 个
-      </span>
-      <div style={{ flex: 1, height: 1, background: tokens.colorBorder }} />
-    </div>
-  );
-}
-
 const GRID_CLASS = 'daos-appgrid';
+
+/** 业务域展示名：数据里存域键，画廊按设计稿文案分组；未知域按原值展示。 */
+const DOMAIN_ORDER: { key: string; label: string }[] = [
+  { key: 'supply', label: '采购与供应链' },
+  { key: 'customer', label: '客户与服务' },
+  { key: 'org', label: '组织与财务' }
+];
+
+function domainGroups(apps: AppSummary[]): { key: string; label: string; apps: AppSummary[] }[] {
+  const buckets = new Map<string, AppSummary[]>();
+  for (const app of apps) {
+    const key = app.domain?.trim() || '__none__';
+    const bucket = buckets.get(key) ?? [];
+    bucket.push(app);
+    buckets.set(key, bucket);
+  }
+  const known = DOMAIN_ORDER.filter((domain) => buckets.has(domain.key)).map((domain) => ({
+    key: domain.key,
+    label: domain.label,
+    apps: buckets.get(domain.key)!
+  }));
+  const extras = [...buckets.keys()]
+    .filter((key) => key !== '__none__' && !DOMAIN_ORDER.some((domain) => domain.key === key))
+    .sort((left, right) => left.localeCompare(right, 'zh-Hans-CN'))
+    .map((key) => ({ key, label: key, apps: buckets.get(key)! }));
+  const uncategorized = buckets.get('__none__');
+  return uncategorized
+    ? [...known, ...extras, { key: '__none__', label: '未分类', apps: uncategorized }]
+    : [...known, ...extras];
+}
 
 function AppGrid({
   apps,
   onOpen,
-  onDelete
+  onDelete,
+  onRestore
 }: {
   apps: AppSummary[];
   onOpen: (appId: string, target: AppOpenTarget) => void;
   onDelete: (appId: string) => void;
+  onRestore: (appId: string) => void;
 }) {
   return (
     <div className={GRID_CLASS}>
       {apps.map((app) => (
-        <AppCard key={app.id} app={app} onOpen={onOpen} onDelete={onDelete} />
+        <AppCard key={app.id} app={app} onOpen={onOpen} onDelete={onDelete} onRestore={onRestore} />
       ))}
     </div>
   );
 }
 
 /** 骨架卡片：与真实卡片同构的头部、规格行、更新时间行。 */
-function AppCardSkeleton() {
+export function AppCardSkeleton() {
   const bar = (width: number | string, height: number, style?: CSSProperties) => (
     <div
       style={{
@@ -460,7 +612,8 @@ export function AppCenter({
   onRetry,
   onCreate,
   onOpen,
-  onDelete
+  onDelete,
+  onRestore
 }: {
   apps: AppSummary[];
   filters: AppCenterFilters;
@@ -470,28 +623,31 @@ export function AppCenter({
   onCreate: () => void;
   onOpen: (appId: string, target: AppOpenTarget) => void;
   onDelete: (appId: string) => void;
+  onRestore: (appId: string) => void;
 }) {
+  const visibleApps = useMemo(
+    () => (filters.showArchived ? apps : apps.filter((app) => !app.archived)),
+    [apps, filters.showArchived]
+  );
+  const archivedCount = apps.filter((app) => app.archived).length;
   const filtered = useMemo(
-    () => apps.filter((app) => matches(app, filters.keyword, filters.status)),
-    [apps, filters.keyword, filters.status]
+    () =>
+      visibleApps.filter((app) => matches(app, filters.keyword, filters.status, filters.owner)),
+    [visibleApps, filters.keyword, filters.status, filters.owner]
   );
 
   const byUpdated = useMemo(
     () =>
-      [...apps].sort(
+      [...visibleApps].sort(
         (left, right) => dayjs(right.updatedAt ?? 0).valueOf() - dayjs(left.updatedAt ?? 0).valueOf()
       ),
-    [apps]
+    [visibleApps]
   );
 
-  const recentApps = useMemo(() => {
-    if (filters.filtering) return [];
-    const byId = new Map(apps.map((app) => [app.id, app]));
-    return listRecentAppIds()
-      .map((id) => byId.get(id))
-      .filter((app): app is AppSummary => app !== undefined)
-      .slice(0, 6);
-  }, [apps, filters.filtering]);
+  const groups = useMemo(
+    () => (filters.filtering || filters.group === 'recent' ? [] : domainGroups(byUpdated)),
+    [byUpdated, filters.filtering, filters.group]
+  );
 
   if (loading) {
     return (
@@ -513,15 +669,26 @@ export function AppCenter({
     );
   }
 
-  if (apps.length === 0) {
+  if (visibleApps.length === 0) {
     return (
       <EmptyState
-        title="还没有应用"
-        description="先创建一个应用，再进行数据建模。"
+        title={archivedCount > 0 ? '全部应用已归档' : '还没有应用'}
+        description={
+          archivedCount > 0
+            ? '归档应用默认隐藏，可在危险区或归档列表中恢复。'
+            : '先创建一个应用，再进行数据建模。'
+        }
         action={
           <Button type="primary" onClick={onCreate}>
             新建应用
           </Button>
+        }
+        secondaryAction={
+          archivedCount > 0 ? (
+            <Button onClick={() => filters.setShowArchived(true)}>
+              显示已归档 ({archivedCount})
+            </Button>
+          ) : undefined
         }
       />
     );
@@ -541,30 +708,33 @@ export function AppCenter({
     return (
       <div>
         <SectionHeader title="搜索结果" count={filtered.length} />
-        <AppGrid apps={filtered} onOpen={onOpen} onDelete={onDelete} />
+        <AppGrid apps={filtered} onOpen={onOpen} onDelete={onDelete} onRestore={onRestore} />
       </div>
     );
   }
 
-  if (filters.group === 'updated') {
+  if (filters.group === 'recent') {
     return (
       <div>
-        <SectionHeader title="按更新时间" count={byUpdated.length} />
-        <AppGrid apps={byUpdated} onOpen={onOpen} onDelete={onDelete} />
+        <SectionHeader title="最近使用" count={byUpdated.length} />
+        <AppGrid apps={byUpdated} onOpen={onOpen} onDelete={onDelete} onRestore={onRestore} />
       </div>
     );
   }
 
   return (
     <div>
-      {recentApps.length > 0 ? (
-        <>
-          <SectionHeader title="最近使用" count={recentApps.length} />
-          <AppGrid apps={recentApps} onOpen={onOpen} onDelete={onDelete} />
-        </>
-      ) : null}
-      <SectionHeader title="全部应用" count={byUpdated.length} />
-      <AppGrid apps={byUpdated} onOpen={onOpen} onDelete={onDelete} />
+      {groups.map((group) => (
+        <div key={group.key}>
+          <SectionHeader title={group.label} count={group.apps.length} />
+          <AppGrid
+            apps={group.apps}
+            onOpen={onOpen}
+            onDelete={onDelete}
+            onRestore={onRestore}
+          />
+        </div>
+      ))}
     </div>
   );
 }

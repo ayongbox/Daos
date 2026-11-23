@@ -67,12 +67,15 @@ function StateView({
   title,
   description,
   action,
+  secondaryAction,
   compact = false
 }: {
   icon: ReactNode;
   title: string;
   description?: ReactNode;
   action?: ReactNode;
+  /** 次要操作（如「返回」），与主操作并排展示。 */
+  secondaryAction?: ReactNode;
   compact?: boolean;
 }) {
   return (
@@ -94,7 +97,12 @@ function StateView({
           {description}
         </div>
       ) : null}
-      {action ? <div style={{ marginTop: 4 }}>{action}</div> : null}
+      {action || secondaryAction ? (
+        <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          {action}
+          {secondaryAction}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -200,12 +208,20 @@ export interface EmptyStateProps {
   description?: ReactNode;
   /** 操作区（如「新建」按钮），由调用方传入以复用 antd 按钮。 */
   action?: ReactNode;
+  /** 次要操作（如「清除筛选」「返回」）。 */
+  secondaryAction?: ReactNode;
   /** 紧凑版式：用于卡片内嵌空态。 */
   compact?: boolean;
 }
 
 /** 空态：轻量图标 + 一句引导 + 操作，不使用大面积色块。 */
-export function EmptyState({ title = '暂无数据', description, action, compact = false }: EmptyStateProps) {
+export function EmptyState({
+  title = '暂无数据',
+  description,
+  action,
+  secondaryAction,
+  compact = false
+}: EmptyStateProps) {
   return (
     <StateView
       compact={compact}
@@ -217,6 +233,7 @@ export function EmptyState({ title = '暂无数据', description, action, compac
       title={title}
       description={description}
       action={action}
+      secondaryAction={secondaryAction}
     />
   );
 }
@@ -227,12 +244,21 @@ export interface ErrorStateProps {
   /** 重试回调；提供时渲染「重试」按钮。 */
   onRetry?: () => void;
   retryText?: string;
+  /** 次要操作（如「返回」）。 */
+  secondaryAction?: ReactNode;
   /** 紧凑版式：用于卡片/表格内嵌错误态。 */
   compact?: boolean;
 }
 
 /** 错误态：描述 + 重试，替代散落的 message.error 占位。 */
-export function ErrorState({ title = '加载失败', description, onRetry, retryText = '重试', compact = false }: ErrorStateProps) {
+export function ErrorState({
+  title = '加载失败',
+  description,
+  onRetry,
+  retryText = '重试',
+  secondaryAction,
+  compact = false
+}: ErrorStateProps) {
   return (
     <StateView
       compact={compact}
@@ -248,6 +274,7 @@ export function ErrorState({ title = '加载失败', description, onRetry, retry
           <Button onClick={onRetry}>{retryText}</Button>
         ) : undefined
       }
+      secondaryAction={secondaryAction}
     />
   );
 }
@@ -257,12 +284,23 @@ export interface ForbiddenStateProps {
   description?: ReactNode;
   /** 补充操作（如「申请权限」「返回」），由调用方传入。 */
   action?: ReactNode;
+  /** 次要操作。 */
+  secondaryAction?: ReactNode;
+  /** 紧凑版式：用于卡片内嵌无权限态。 */
+  compact?: boolean;
 }
 
 /** 无权限态：独立于错误态，避免把权限问题误报为加载失败。 */
-export function ForbiddenState({ title = '无权访问', description, action }: ForbiddenStateProps) {
+export function ForbiddenState({
+  title = '无权访问',
+  description,
+  action,
+  secondaryAction,
+  compact = false
+}: ForbiddenStateProps) {
   return (
     <StateView
+      compact={compact}
       icon={
         <StateIcon>
           <LockGlyph />
@@ -271,6 +309,7 @@ export function ForbiddenState({ title = '无权访问', description, action }: 
       title={title}
       description={description}
       action={action}
+      secondaryAction={secondaryAction}
     />
   );
 }

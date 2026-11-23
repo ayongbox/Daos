@@ -2,6 +2,7 @@ package io.github.ayongbox.daos.core.metadata.app;
 
 import io.github.ayongbox.daos.core.metadata.common.AuditInfo;
 import io.github.ayongbox.daos.core.metadata.common.MetadataStatus;
+import io.github.ayongbox.daos.core.metadata.common.StorageMode;
 import io.github.ayongbox.daos.core.metadata.field.SchemaField;
 import io.github.ayongbox.daos.core.metadata.form.SchemaForm;
 import io.github.ayongbox.daos.core.metadata.menu.MenuType;
@@ -41,7 +42,17 @@ public record SchemaApp(
         String updatedBy,
         String updatedAt,
         boolean deleted,
-        int schemaVersion) implements AuditInfo {
+        int schemaVersion,
+        String owner,
+        String domain,
+        /** 应用级默认存储方式；新建表沿用该值，存量表保持表级配置。 */
+        StorageMode storageMode,
+        /** 是否允许被其他应用只读引用。 */
+        boolean shareable,
+        /** 新成员默认角色编码，可为空。 */
+        String defaultRoleCode,
+        /** 归档时间；为空表示未归档。归档后应用中心隐藏、运行端只读。 */
+        String archivedAt) implements AuditInfo {
 
     public static final int MAX_TABLES = 500;
     public static final int MAX_EXTERNAL_REFS = 50;
@@ -65,6 +76,8 @@ public record SchemaApp(
         permissions = permissions == null ? List.of() : List.copyOf(permissions);
         ext = ext == null ? Map.of() : Map.copyOf(ext);
         schemaVersion = schemaVersion == 0 ? 1 : schemaVersion;
+        // 旧数据不含应用级存储方式，按平台默认的物理表处理。
+        storageMode = storageMode == null ? StorageMode.PHYSICAL : storageMode;
 
         if (tables.size() > MAX_TABLES) {
             throw new IllegalArgumentException("应用 " + code + " 的表数超过上限 " + MAX_TABLES);
@@ -75,6 +88,62 @@ public record SchemaApp(
         validateViews(id, code, tables, views);
         validateMenus(id, code, tables, forms, views, menus);
         validatePermissions(id, code, permissions);
+    }
+
+    /**
+     * 兼容尚未携带应用设置字段的调用方：存储方式取物理表、共享关闭、无归档。
+     */
+    public SchemaApp(
+            String id,
+            String code,
+            String displayName,
+            String description,
+            String icon,
+            MetadataStatus status,
+            List<SchemaTable> tables,
+            List<SchemaForm> forms,
+            List<SchemaView> views,
+            List<SchemaMenu> menus,
+            List<SchemaPermission> permissions,
+            Map<String, Object> ext,
+            String createdBy,
+            String createdAt,
+            String updatedBy,
+            String updatedAt,
+            boolean deleted,
+            int schemaVersion,
+            String owner,
+            String domain) {
+        this(id, code, displayName, description, icon, status, tables, forms, views, menus,
+                permissions, ext, createdBy, createdAt, updatedBy, updatedAt, deleted, schemaVersion,
+                owner, domain, StorageMode.PHYSICAL, false, null, null);
+    }
+
+    /**
+     * 兼容尚未携带负责人/业务域的调用方：按空值处理。
+     */
+    public SchemaApp(
+            String id,
+            String code,
+            String displayName,
+            String description,
+            String icon,
+            MetadataStatus status,
+            List<SchemaTable> tables,
+            List<SchemaForm> forms,
+            List<SchemaView> views,
+            List<SchemaMenu> menus,
+            List<SchemaPermission> permissions,
+            Map<String, Object> ext,
+            String createdBy,
+            String createdAt,
+            String updatedBy,
+            String updatedAt,
+            boolean deleted,
+            int schemaVersion) {
+        this(id, code, displayName, description, icon, status, tables, forms, views, menus,
+                permissions, ext, createdBy, createdAt, updatedBy, updatedAt, deleted, schemaVersion,
+                null, null);
     }
 
     /**
@@ -99,7 +168,7 @@ public record SchemaApp(
             int schemaVersion) {
         this(id, code, displayName, description, icon, status, tables, forms,
                 List.of(), List.of(), permissions, ext, createdBy, createdAt,
-                updatedBy, updatedAt, deleted, schemaVersion);
+                updatedBy, updatedAt, deleted, schemaVersion, null, null);
     }
 
     private static void validateTables(String id, String code, List<SchemaTable> tables) {

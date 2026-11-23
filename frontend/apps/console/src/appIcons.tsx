@@ -170,6 +170,36 @@ function resolveIcon(icon?: string | null): IconComponent | null {
   return ICON_MAP.get(key)?.Icon ?? null;
 }
 
+/** 图标名称提示：图标选择器与完成摘要共用同一份展示名。 */
+export function appIconLabel(icon?: string | null): string {
+  if (!icon) return '默认图标';
+  return ICON_MAP.get(LEGACY_ICONS[icon] ?? icon)?.label ?? '默认图标';
+}
+
+/** 向导图标网格：与设计稿一致的 16 个常用业务图标（8 列 × 2 行）。 */
+const WIZARD_ICON_KEYS = [
+  'AppstoreOutlined',
+  'HomeOutlined',
+  'TeamOutlined',
+  'UserOutlined',
+  'ShopOutlined',
+  'ShoppingOutlined',
+  'ShoppingCartOutlined',
+  'DollarOutlined',
+  'FileTextOutlined',
+  'DatabaseOutlined',
+  'FormOutlined',
+  'AuditOutlined',
+  'CalendarOutlined',
+  'CheckSquareOutlined',
+  'BarChartOutlined',
+  'CustomerServiceOutlined'
+];
+
+export const WIZARD_ICON_OPTIONS: IconOption[] = WIZARD_ICON_KEYS.map(
+  (key) => ICON_MAP.get(key)
+).filter((option): option is IconOption => option !== undefined);
+
 export function AppIcon({
   icon,
   name,
@@ -207,6 +237,56 @@ export function AppIcon({
           {name.trim().charAt(0) || '应'}
         </span>
       )}
+    </div>
+  );
+}
+
+/** 向导图标网格：8 列、44px 高按钮，选中态主色描边 + 浅底，下方展示当前图标名称。 */
+export function AppIconGrid({
+  value,
+  onChange
+}: {
+  value?: string;
+  onChange?: (value: string) => void;
+}) {
+  const vars = {
+    '--daos-border': tokens.colorBorder,
+    '--daos-text-1': tokens.colorTextPrimary,
+    '--daos-text-2': tokens.colorTextSecondary,
+    '--daos-text-3': tokens.colorTextTertiary,
+    '--daos-surface': tokens.colorBgContainer,
+    '--daos-fill': tokens.colorFillTertiary,
+    '--daos-primary': tokens.colorPrimary,
+    '--daos-primary-bg': tokens.colorPrimaryBg,
+    '--daos-radius-sm': `${tokens.radiusSm}px`
+  } as CSSProperties;
+  return (
+    <div style={vars}>
+      <div className="daos-icogrid">
+        {WIZARD_ICON_OPTIONS.map((option) => {
+          const active = value === option.key;
+          const Icon = option.Icon;
+          return (
+            <button
+              key={option.key}
+              type="button"
+              className="daos-icobtn"
+              title={option.label}
+              aria-label={option.label}
+              aria-pressed={active}
+              onClick={() => onChange?.(option.key)}
+            >
+              <Icon style={{ fontSize: 20 }} />
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ marginTop: 8, fontSize: tokens.fontSizeSm, color: tokens.colorTextSecondary }}>
+        当前图标
+        <span style={{ marginLeft: 4, color: tokens.colorTextPrimary, fontWeight: 500 }}>
+          {appIconLabel(value)}
+        </span>
+      </div>
     </div>
   );
 }

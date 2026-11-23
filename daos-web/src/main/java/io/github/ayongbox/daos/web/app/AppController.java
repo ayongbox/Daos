@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -68,6 +69,41 @@ public class AppController {
     }
 
     /**
+     * 应用设置：基本信息、存储与共享、配额占用、发布摘要与可选角色。
+     */
+    @GetMapping("/{appId}/settings")
+    public R<AppService.AppSettings> settings(
+            @PathVariable String appId, HttpServletRequest request) {
+        requirePermission(appId, "app:view");
+        return R.ok(appService.settings(session(request).tenantId(), appId));
+    }
+
+    /** 保存应用设置，要求设计权限；返回落地后的草稿供前端同步。 */
+    @PutMapping("/{appId}/settings")
+    public R<SchemaApp> saveSettings(
+            @PathVariable String appId,
+            @RequestBody AppService.SettingsCommand body,
+            HttpServletRequest request) {
+        requirePermission(appId, "app:design");
+        Session session = session(request);
+        return R.ok(appService.updateSettings(
+                session.tenantId(), appId, session.username(), body));
+    }
+
+    /** 归档：应用中心隐藏、运行端只读，可恢复。 */
+    @PostMapping("/{appId}/archive")
+    public R<SchemaApp> archive(@PathVariable String appId, HttpServletRequest request) {
+        requirePermission(appId, "app:design");
+        return R.ok(appService.archive(appId, session(request).username()));
+    }
+
+    @PostMapping("/{appId}/restore")
+    public R<SchemaApp> restore(@PathVariable String appId, HttpServletRequest request) {
+        requirePermission(appId, "app:design");
+        return R.ok(appService.restore(appId, session(request).username()));
+    }
+
+    /**
      * 应用健康检查：未绑定数据源的页面、无效字段引用、未完成表单、权限问题与未发布改动。
      */
     @GetMapping("/{appId}/health")
@@ -77,6 +113,12 @@ public class AppController {
             throw new AccessDeniedException("无权限执行 app:view");
         }
         return R.ok(appHealthService.health(session(request).tenantId(), appId));
+    }
+
+    private void requirePermission(String appId, String permission) {
+        if (!permissionChecker.hasPermission(appId, permission)) {
+            throw new AccessDeniedException("无权限执行 " + permission);
+        }
     }
 
     private static Session session(HttpServletRequest request) {
@@ -103,13 +145,20 @@ public class AppController {
             long activeReleaseVersion,
             boolean changedSinceRelease,
             int tableCount,
-            String updatedAt) {
+            String updatedAt,
+            String owner,
+            String domain,
+            boolean archived) {
 
         static AppSummary of(SchemaApp app, AppService.ReleaseInfo release) {
+            // 旧数据没有 owner 字段，读时回填为创建人，避免存量应用负责人为空。
+            String owner = app.owner() == null || app.owner().isBlank() ? app.createdBy() : app.owner();
+            boolean archived = app.archivedAt() != null && !app.archivedAt().isBlank();
             return new AppSummary(
                     app.id(), app.code(), app.displayName(), app.description(), app.icon(),
                     app.status().name(), release.activeReleaseVersion(),
-                    release.changedSinceRelease(), app.tables().size(), app.updatedAt());
+                    release.changedSinceRelease(), app.tables().size(), app.updatedAt(),
+                    owner, app.domain(), archived);
         }
     }
 }

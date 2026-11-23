@@ -5,6 +5,7 @@ import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationException;
 import io.github.ayongbox.daos.runtime.exec.WriteConflictException;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
+import io.github.ayongbox.daos.runtime.app.AppArchivedException;
 import io.github.ayongbox.daos.runtime.app.AppNotPublishedException;
 import io.github.ayongbox.daos.runtime.permission.PermissionRewriteException;
 
@@ -37,6 +38,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(PermissionRewriteException.class)
     public ResponseEntity<R<Void>> handlePermissionDenied(PermissionRewriteException error) {
         return fail(403, CommonErrorCode.FORBIDDEN, error.getMessage());
+    }
+
+    /** 归档应用的写操作属于状态冲突，与权限不足区分开。 */
+    @ExceptionHandler(AppArchivedException.class)
+    public ResponseEntity<R<Void>> handleArchived(AppArchivedException error) {
+        return fail(409, CommonErrorCode.PARAM_INVALID, error.getMessage());
     }
 
     @ExceptionHandler(AppNotPublishedException.class)

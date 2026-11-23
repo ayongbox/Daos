@@ -12,6 +12,7 @@ import io.github.ayongbox.daos.core.metadata.table.SchemaTable;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.app.AppNotPublishedException;
+import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationException;
 import io.github.ayongbox.daos.runtime.exec.DataQueryService;
 import io.github.ayongbox.daos.runtime.exec.DataWriteService;
@@ -52,6 +53,7 @@ public class DataRecordController {
     private final SessionPermissionService permissionService;
     private final PermissionChecker permissionChecker;
     private final SnapshotStore snapshotStore;
+    private final AppService appService;
 
     public DataRecordController(
             DataQueryService queryService,
@@ -60,7 +62,8 @@ public class DataRecordController {
             SubformService subformService,
             SessionPermissionService permissionService,
             PermissionChecker permissionChecker,
-            SnapshotStore snapshotStore) {
+            SnapshotStore snapshotStore,
+            AppService appService) {
         this.queryService = queryService;
         this.writeService = writeService;
         this.relationService = relationService;
@@ -68,6 +71,7 @@ public class DataRecordController {
         this.permissionService = permissionService;
         this.permissionChecker = permissionChecker;
         this.snapshotStore = snapshotStore;
+        this.appService = appService;
     }
 
     @GetMapping("/relation-options")
@@ -111,6 +115,7 @@ public class DataRecordController {
             @PathVariable String tableCode,
             @RequestBody Map<String, Object> values,
             HttpServletRequest servletRequest) {
+        appService.requireWritable(appId);
         SchemaTable table = requireTable(appId, tableCode);
         requirePermission(appId, "create");
         PermissionContext context = context(servletRequest, appId);
@@ -127,6 +132,7 @@ public class DataRecordController {
             @RequestParam long version,
             @RequestBody Map<String, Object> values,
             HttpServletRequest servletRequest) {
+        appService.requireWritable(appId);
         SchemaTable table = requireTable(appId, tableCode);
         requirePermission(appId, "update");
         PermissionContext context = context(servletRequest, appId);
@@ -143,6 +149,7 @@ public class DataRecordController {
             @PathVariable String recordId,
             @RequestParam long version,
             HttpServletRequest servletRequest) {
+        appService.requireWritable(appId);
         SchemaTable table = requireTable(appId, tableCode);
         requirePermission(appId, "delete");
         int affected = subformService.deleteWithChildren(

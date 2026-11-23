@@ -6,6 +6,7 @@ import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.core.file.FileDownloadLink;
 import io.github.ayongbox.daos.core.file.FileObject;
 import io.github.ayongbox.daos.core.file.FileReference;
+import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.file.FileDownloadTokens;
 import io.github.ayongbox.daos.runtime.file.FileService;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
@@ -43,14 +44,17 @@ public class FileController {
     private final FileService fileService;
     private final FileDownloadTokens downloadTokens;
     private final PermissionChecker permissionChecker;
+    private final AppService appService;
 
     public FileController(
             FileService fileService,
             FileDownloadTokens downloadTokens,
-            PermissionChecker permissionChecker) {
+            PermissionChecker permissionChecker,
+            AppService appService) {
         this.fileService = fileService;
         this.downloadTokens = downloadTokens;
         this.permissionChecker = permissionChecker;
+        this.appService = appService;
     }
 
     @PostMapping(value = "/api/apps/{appId}/files",
@@ -59,6 +63,7 @@ public class FileController {
             @PathVariable String appId,
             @RequestParam("file") MultipartFile file,
             HttpServletRequest request) {
+        appService.requireWritable(appId);
         requirePermission(appId, UPLOAD_PERMISSION);
         Session session = session(request);
         try (InputStream in = file.getInputStream()) {
@@ -107,6 +112,7 @@ public class FileController {
             @PathVariable String appId,
             @PathVariable String fileId,
             HttpServletRequest request) {
+        appService.requireWritable(appId);
         requirePermission(appId, DELETE_PERMISSION);
         Session session = session(request);
         fileService.delete(session.tenantId(), appId, fileId);

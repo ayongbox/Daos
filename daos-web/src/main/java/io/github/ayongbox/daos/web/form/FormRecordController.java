@@ -4,6 +4,7 @@ import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.baseon.core.secure.PermissionChecker;
 import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.core.ir.PermissionContext;
+import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationException;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.runtime.identity.SessionPermissionService;
@@ -38,14 +39,17 @@ public class FormRecordController {
     private final SubformService subformService;
     private final SessionPermissionService permissionService;
     private final PermissionChecker permissionChecker;
+    private final AppService appService;
 
     public FormRecordController(
             SubformService subformService,
             SessionPermissionService permissionService,
-            PermissionChecker permissionChecker) {
+            PermissionChecker permissionChecker,
+            AppService appService) {
         this.subformService = subformService;
         this.permissionService = permissionService;
         this.permissionChecker = permissionChecker;
+        this.appService = appService;
     }
 
     @PostMapping
@@ -54,6 +58,7 @@ public class FormRecordController {
             @PathVariable String formCode,
             @RequestBody FormRecordRequest body,
             HttpServletRequest servletRequest) {
+        appService.requireWritable(appId);
         requirePermission(appId, "create");
         Map<String, Object> values = body == null || body.values() == null
                 ? Map.of() : body.values();
@@ -83,6 +88,7 @@ public class FormRecordController {
             @RequestParam long version,
             @RequestBody FormRecordRequest body,
             HttpServletRequest servletRequest) {
+        appService.requireWritable(appId);
         requirePermission(appId, "update");
         Map<String, Object> values = body == null || body.values() == null
                 ? Map.of() : body.values();
@@ -101,6 +107,7 @@ public class FormRecordController {
             @PathVariable String recordId,
             @RequestParam long version,
             HttpServletRequest servletRequest) {
+        appService.requireWritable(appId);
         requirePermission(appId, "delete");
         int affected = subformService.delete(
                 appId, formCode, recordId, version, context(servletRequest, appId));

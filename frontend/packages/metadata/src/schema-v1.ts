@@ -265,6 +265,18 @@ export interface SchemaApp extends AuditInfo {
   menus: SchemaMenu[];
   permissions: SchemaPermission[];
   ext: Record<string, unknown>;
+  /** 应用负责人（组织信息，不参与结构内容哈希）。 */
+  owner?: string | null;
+  /** 业务域；为空表示未分类。 */
+  domain?: string | null;
+  /** 应用级默认存储方式；新建表沿用该值。 */
+  storageMode?: StorageMode;
+  /** 是否允许被其他应用只读引用。 */
+  shareable?: boolean;
+  /** 新成员默认角色编码。 */
+  defaultRoleCode?: string | null;
+  /** 归档时间；为空表示未归档。归档后应用中心隐藏、运行端只读。 */
+  archivedAt?: string | null;
 }
 
 export interface SchemaTable extends AuditInfo {

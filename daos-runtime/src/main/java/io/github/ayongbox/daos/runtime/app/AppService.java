@@ -6,6 +6,7 @@ import io.github.ayongbox.daos.core.metadata.common.ActionType;
 import io.github.ayongbox.daos.core.metadata.common.EffectType;
 import io.github.ayongbox.daos.core.metadata.common.MetadataStatus;
 import io.github.ayongbox.daos.core.metadata.common.ResourceType;
+import io.github.ayongbox.daos.core.metadata.common.StorageMode;
 import io.github.ayongbox.daos.core.metadata.common.SubjectType;
 import io.github.ayongbox.daos.core.metadata.identity.RoleBinding;
 import io.github.ayongbox.daos.core.metadata.identity.RoleDefinition;
@@ -21,6 +22,7 @@ import io.github.ayongbox.daos.runtime.engine.SchemaContentHasher;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,6 +34,12 @@ import java.util.Optional;
  * 使第一个应用在没有生效快照时也能进入建模。
  */
 public final class AppService {
+
+    /** 发布校验配额：与 product-facts 的校验口径一致，表上限为平台默认。 */
+    public static final int FIELD_LIMIT = 200;
+    public static final int INDEX_LIMIT = 20;
+    public static final int RELATION_LIMIT = 30;
+    public static final int TABLE_LIMIT = 50;
 
     private static final String OWNER_ROLE_CODE = "owner";
     private static final List<ActionType> OWNER_ACTIONS = List.of(
@@ -81,6 +89,190 @@ public final class AppService {
     }
 
     /**
+     * 应用设置视图：身份、存储与共享、配额占用、发布摘要与可选角色。
+     */
+    public AppSettings settings(String tenantId, String appId) {
+        SchemaApp app = requireDraft(appId);
+        ReleaseInfo release = releaseInfo(app);
+        List<SchemaSnapshot> snapshots = snapshotStore.listByApp(appId);
+        SchemaSnapshot active = snapshotStore.findActive(appId).orElse(null);
+        SchemaSnapshot latest = snapshots.isEmpty() ? null : snapshots.get(0);
+        return new AppSettings(
+                app.id(), app.code(), app.displayName(), app.description(), app.icon(),
+                app.storageMode().name(), app.shareable(), app.defaultRoleCode(),
+                isArchived(app), app.archivedAt(),
+                quota(app), release.activeReleaseVersion(), release.changedSinceRelease(),
+                latest == null ? null : new ReleaseBrief(
+                        latest.releaseVersion(), latest.createdBy(), latest.createdAt()),
+                snapshots.size(),
+                active == null ? null : new ShareRef(shortId(active.snapshotId()), active.releaseVersion()),
+                roles(tenantId, appId));
+    }
+
+    /**
+     * 保存基本信息、存储与共享、默认角色。传入 null 表示保持不变，字符串空值表示清空。
+     */
+    public SchemaApp updateSettings(
+            String tenantId, String appId, String operator, SettingsCommand command) {
+        Objects.requireNonNull(command, "command");
+        SchemaApp app = requireDraft(appId);
+        String displayName = command.displayName() == null
+                ? app.displayName() : command.displayName().trim();
+        requireText(displayName, "应用名称");
+
+        StorageMode storageMode = command.storageMode() == null
+                ? app.storageMode() : parseStorageMode(command.storageMode());
+        boolean shareable = command.shareable() == null ? app.shareable() : command.shareable();
+        String defaultRoleCode = command.defaultRoleCode() == null
+                ? app.defaultRoleCode() : blankToNull(command.defaultRoleCode());
+        if (defaultRoleCode != null && roles(tenantId, appId).stream()
+                .noneMatch(role -> role.code().equals(defaultRoleCode))) {
+            throw new IllegalArgumentException("默认角色不存在: " + defaultRoleCode);
+        }
+
+        String now = Instant.now(clock).toString();
+        SchemaApp updated = new SchemaApp(
+                app.id(), app.code(), displayName,
+                command.description() == null ? app.description() : blankToNull(command.description()),
+                command.icon() == null ? app.icon() : blankToNull(command.icon()),
+                app.status(), app.tables(), app.forms(), app.views(), app.menus(), app.permissions(),
+                app.ext(), app.createdBy(), app.createdAt(), operator, now, app.deleted(),
+                app.schemaVersion(), app.owner(), app.domain(),
+                storageMode, shareable, defaultRoleCode, app.archivedAt());
+        metadataStore.saveDraft(updated);
+        return updated;
+    }
+
+    /** 归档应用：应用中心隐藏、运行端只读，可由设置页恢复。 */
+    public SchemaApp archive(String appId, String operator) {
+        return setArchived(appId, operator, Instant.now(clock).toString());
+    }
+
+    /** 恢复归档应用。 */
+    public SchemaApp restore(String appId, String operator) {
+        return setArchived(appId, operator, null);
+    }
+
+    /** 运行端写入前置校验：归档应用的写操作一律拒绝。 */
+    public void requireWritable(String appId) {
+        if (isArchived(requireDraft(appId))) {
+            throw new AppArchivedException("应用已归档，运行端为只读");
+        }
+    }
+
+    private SchemaApp setArchived(String appId, String operator, String archivedAt) {
+        SchemaApp app = requireDraft(appId);
+        SchemaApp updated = new SchemaApp(
+                app.id(), app.code(), app.displayName(), app.description(), app.icon(),
+                app.status(), app.tables(), app.forms(), app.views(), app.menus(), app.permissions(),
+                app.ext(), app.createdBy(), app.createdAt(), operator,
+                Instant.now(clock).toString(), app.deleted(), app.schemaVersion(),
+                app.owner(), app.domain(), app.storageMode(), app.shareable(),
+                app.defaultRoleCode(), archivedAt);
+        metadataStore.saveDraft(updated);
+        return updated;
+    }
+
+    private SchemaApp requireDraft(String appId) {
+        requireText(appId, "应用");
+        return metadataStore.findDraft(appId)
+                .orElseThrow(() -> new IllegalArgumentException("应用不存在: " + appId));
+    }
+
+    private static boolean isArchived(SchemaApp app) {
+        return app.archivedAt() != null && !app.archivedAt().isBlank();
+    }
+
+    private static StorageMode parseStorageMode(String value) {
+        try {
+            return StorageMode.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException error) {
+            throw new IllegalArgumentException("不支持的存储方式: " + value);
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String shortId(String id) {
+        return id == null ? null : id.substring(0, Math.min(8, id.length()));
+    }
+
+    private List<RoleOption> roles(String tenantId, String appId) {
+        return identityStore.findRoles(tenantId).stream()
+                .filter(role -> appId.equals(role.appId()))
+                .filter(role -> !role.deleted() && role.enabled())
+                .sorted(Comparator.comparing(RoleDefinition::name))
+                .map(role -> new RoleOption(role.code(), role.name()))
+                .toList();
+    }
+
+    private static QuotaUsage quota(SchemaApp app) {
+        int tables = 0;
+        int fields = 0;
+        int indexes = 0;
+        int relations = 0;
+        for (var table : app.tables()) {
+            if (table.deleted()) {
+                continue;
+            }
+            tables++;
+            fields += (int) table.fields().stream().filter(field -> !field.deleted()).count();
+            indexes += table.indexes().size();
+            relations += table.relations().size();
+        }
+        return new QuotaUsage(
+                tables, TABLE_LIMIT, fields, FIELD_LIMIT,
+                indexes, INDEX_LIMIT, relations, RELATION_LIMIT);
+    }
+
+    public record QuotaUsage(
+            int tables, int tablesLimit,
+            int fields, int fieldsLimit,
+            int indexes, int indexesLimit,
+            int relations, int relationsLimit) {
+    }
+
+    public record RoleOption(String code, String name) {
+    }
+
+    public record ShareRef(String snapshotId, long releaseVersion) {
+    }
+
+    public record ReleaseBrief(long releaseVersion, String createdBy, String createdAt) {
+    }
+
+    public record SettingsCommand(
+            String displayName,
+            String description,
+            String icon,
+            String storageMode,
+            Boolean shareable,
+            String defaultRoleCode) {
+    }
+
+    public record AppSettings(
+            String id,
+            String code,
+            String displayName,
+            String description,
+            String icon,
+            String storageMode,
+            boolean shareable,
+            String defaultRoleCode,
+            boolean archived,
+            String archivedAt,
+            QuotaUsage quota,
+            long activeReleaseVersion,
+            boolean changedSinceRelease,
+            ReleaseBrief latestRelease,
+            int publishCount,
+            ShareRef shareRef,
+            List<RoleOption> roles) {
+    }
+
+    /**
      * 软删除应用：只标记删除，保留迁移台账与物理表。
      * 物理表的回收不属于应用管理，避免误删仍在被引用的数据。
      */
@@ -90,9 +282,9 @@ public final class AppService {
                 .orElseThrow(() -> new IllegalArgumentException("应用不存在: " + appId));
         SchemaApp deleted = new SchemaApp(
                 app.id(), app.code(), app.displayName(), app.description(), app.icon(),
-                app.status(), app.tables(), app.forms(), app.permissions(), app.ext(),
+                app.status(), app.tables(), app.forms(), app.views(), app.menus(), app.permissions(), app.ext(),
                 app.createdBy(), app.createdAt(), operator,
-                clock.instant().toString(), true, app.schemaVersion());
+                clock.instant().toString(), true, app.schemaVersion(), app.owner(), app.domain());
         metadataStore.saveDraft(deleted);
     }
 
@@ -151,8 +343,9 @@ public final class AppService {
         SchemaApp app = new SchemaApp(
                 appId, resolvedCode, displayName, description,
                 icon == null || icon.isBlank() ? null : icon.trim(), MetadataStatus.DRAFT,
-                List.of(), List.of(), List.of(ownerPermission, ownerTablePermission), Map.of(),
-                operator, now, operator, now, false, 1);
+                List.of(), List.of(), List.of(), List.of(),
+                List.of(ownerPermission, ownerTablePermission), Map.of(),
+                operator, now, operator, now, false, 1, operator, null);
         metadataStore.saveDraft(app);
         return app;
     }

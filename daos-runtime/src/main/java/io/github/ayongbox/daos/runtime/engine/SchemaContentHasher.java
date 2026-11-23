@@ -115,5 +115,25 @@ public final class SchemaContentHasher {
 
         @JsonIgnore
         public abstract String updatedAt();
+
+        /** 负责人与业务域属于组织信息，不参与结构内容哈希。 */
+        @JsonIgnore
+        public abstract String owner();
+
+        @JsonIgnore
+        public abstract String domain();
+
+        /** 应用设置（存储、共享、默认角色、归档）不改变结构定义。 */
+        @JsonIgnore
+        public abstract Object storageMode();
+
+        @JsonIgnore
+        public abstract boolean shareable();
+
+        @JsonIgnore
+        public abstract String defaultRoleCode();
+
+        @JsonIgnore
+        public abstract String archivedAt();
     }
 }

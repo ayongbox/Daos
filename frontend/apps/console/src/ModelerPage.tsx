@@ -19,7 +19,7 @@ import {
   Tooltip,
   Typography
 } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { DetailDrawer, EmptyState, ModalForm, SkeletonCard, codeRules, requiredRule, tokens } from '@daos/ui';
 import { AppShell, type AppNavNode } from '@daos/app-shell';
@@ -56,9 +56,12 @@ import {
   useAppCenterFilters,
   type AppOpenTarget
 } from './AppCenter';
-import { AppCreateWizard } from './AppCreateWizard';
+import { AppCreateWizard, type CreateSource } from './AppCreateWizard';
+import { AppPermissions } from './AppPermissions';
 import { AppRuntime } from './AppRuntime';
+import { AppSettings } from './AppSettings';
 import { AppWorkbench } from './AppWorkbench';
+import { CommandPalette } from './CommandPalette';
 import { ComponentGallery } from './ComponentGallery';
 import { FormDesigner } from './FormDesigner';
 import { PageDesigner } from './PageDesigner';
@@ -80,8 +83,8 @@ const NAV_ITEMS: AppNavNode[] = [
     children: [
       { key: 'apps', label: '应用列表' },
       { key: 'home', label: '工作台' },
-      { key: 'app-perm', label: '权限与成员', ready: false },
-      { key: 'app-setting', label: '应用设置', ready: false }
+      { key: 'app-perm', label: '权限与成员' },
+      { key: 'app-setting', label: '应用设置' }
     ]
   },
   {
@@ -126,6 +129,8 @@ const NAV_ITEMS: AppNavNode[] = [
 type NavKey =
   | 'apps'
   | 'home'
+  | 'app-perm'
+  | 'app-setting'
   | 'model'
   | 'form'
   | 'view'
@@ -138,11 +143,23 @@ type NavKey =
   | 'admin-dictionaries';
 
 /** 需要先选择应用才能进入的导航项。 */
-const APP_SCOPED_KEYS = new Set<NavKey>(['home', 'model', 'form', 'view', 'page', 'runtime', 'release']);
+const APP_SCOPED_KEYS = new Set<NavKey>([
+  'home',
+  'app-perm',
+  'app-setting',
+  'model',
+  'form',
+  'view',
+  'page',
+  'runtime',
+  'release'
+]);
 
 const NAV_LABELS: Record<NavKey, string> = {
   apps: '应用列表',
   home: '工作台',
+  'app-perm': '权限与成员',
+  'app-setting': '应用设置',
   model: '数据建模',
   form: '表单设计',
   view: '视图与报表',
@@ -157,6 +174,17 @@ const NAV_LABELS: Record<NavKey, string> = {
 
 /** 展示草稿操作按钮（预览迁移/迁移历史/保存草稿/发布）的导航项。 */
 const DRAFT_ACTION_KEYS = new Set<NavKey>(['home', 'model', 'form', 'view', 'page', 'release']);
+
+/** 顶栏搜索触发器里的 ⌘K 键帽样式。 */
+const KBD_STYLE = {
+  border: `1px solid ${tokens.colorBorder}`,
+  borderRadius: 4,
+  padding: '0 4px',
+  fontSize: 11,
+  lineHeight: '16px',
+  color: tokens.colorTextTertiary,
+  background: tokens.colorBgContainer
+} as const;
 
 /** 底部状态区的即时草稿体检：编码重复、空表等结构问题，不替代迁移预览。 */
 function validateDraft(app: SchemaApp): string[] {
@@ -228,8 +256,10 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   const [fieldTypes, setFieldTypes] = useState<FieldTypeTemplate[]>([]);
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [searchSignal, setSearchSignal] = useState(0);
 
-  const [appModal, setAppModal] = useState(false);
+  const [appModal, setAppModal] = useState<{ step?: number; source?: CreateSource } | null>(null);
   const [tableModal, setTableModal] = useState<{ tableId?: string } | null>(null);
   const [fieldModal, setFieldModal] = useState<{ tableId: string; fieldId?: string } | null>(null);
   const [indexModal, setIndexModal] = useState(false);
@@ -284,6 +314,18 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     api.fieldTypes().then(setFieldTypes).catch(showError);
   }, []);
 
+  // 全局 ⌘K / Ctrl+K：任意页面唤起命令面板。
+  useEffect(() => {
+    function onKeydown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((previous) => !previous);
+      }
+    }
+    window.addEventListener('keydown', onKeydown);
+    return () => window.removeEventListener('keydown', onKeydown);
+  }, []);
+
   // 已删除的应用不再拉取草稿，避免删除瞬间的竞态把 403 提示弹到用户面前。
   const deletedApps = useRef<Set<string>>(new Set());
 
@@ -332,7 +374,9 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     setRuntimeMenuId(null);
     setRuntimeInitialMode(target === 'preview' ? 'preview' : 'runtime');
     setAppId(targetAppId);
-    setSelectedKey(target === 'design' ? 'home' : 'runtime');
+    setSelectedKey(
+      target === 'design' ? 'home' : target === 'settings' ? 'app-setting' : 'runtime'
+    );
   }
 
   function openNewField() {
@@ -416,7 +460,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   /** 创建向导完成（含初始化结构）后进入新应用工作台。 */
   function appCreated(created: AppSummary) {
     setApps((previous) => [...previous, created]);
-    setAppModal(false);
+    setAppModal(null);
     setAppId(created.id);
     setSelectedKey('home');
     touchRecentApp(created.id);
@@ -432,6 +476,17 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       setAppId(null);
       setDraft(null);
       message.success('应用已删除');
+    } catch (cause) {
+      showError(cause);
+    }
+  }
+
+  /** 应用中心「恢复」：归档应用重新出现在画廊，运行端恢复可写。 */
+  async function restoreApp(id: string) {
+    try {
+      await api.restoreApp(id);
+      refreshApps();
+      message.success('应用已恢复');
     } catch (cause) {
       showError(cause);
     }
@@ -891,9 +946,28 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       headerExtra={
         <Space size={8}>
           {selectedKey === 'apps' ? (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setAppModal(true)}>
-              新建应用
-            </Button>
+            <>
+              <Button
+                onClick={() => setPaletteOpen(true)}
+                style={{
+                  height: 32,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  color: tokens.colorTextSecondary,
+                  background: tokens.colorBgContainer,
+                  border: `1px solid ${tokens.colorBorder}`
+                }}
+              >
+                <SearchOutlined />
+                <span>搜索</span>
+                <span style={KBD_STYLE}>⌘</span>
+                <span style={KBD_STYLE}>K</span>
+              </Button>
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => setAppModal({})}>
+                新建应用
+              </Button>
+            </>
           ) : null}
           {apps.length > 0 ? (
             <Select
@@ -914,7 +988,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       }
       toolbar={
         selectedKey === 'apps' ? (
-          <AppCenterToolbar apps={apps} filters={appCenterFilters} />
+          <AppCenterToolbar apps={apps} filters={appCenterFilters} focusSignal={searchSignal} />
         ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
           <Typography.Text strong>{NAV_LABELS[selectedKey]}</Typography.Text>
@@ -979,9 +1053,10 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 loading={appsLoading}
                 error={appsError}
                 onRetry={refreshApps}
-                onCreate={() => setAppModal(true)}
+                onCreate={() => setAppModal({})}
                 onOpen={openApp}
                 onDelete={deleteApp}
+                onRestore={restoreApp}
               />
             </div>
           ) : selectedKey === 'admin-members' ? (
@@ -994,6 +1069,42 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
             <ComponentGallery />
           ) : !draft ? (
             <SkeletonCard rows={4} />
+          ) : selectedKey === 'app-perm' ? (
+            <AppPermissions appName={draft.displayName} />
+          ) : selectedKey === 'app-setting' ? (
+            <AppSettings
+              app={draft}
+              summary={summary}
+              onSaved={(next) => {
+                // 只回写设置相关字段，避免覆盖建模页尚未保存的结构编辑。
+                setDraft((current) =>
+                  current
+                    ? {
+                        ...current,
+                        displayName: next.displayName,
+                        description: next.description,
+                        icon: next.icon,
+                        storageMode: next.storageMode,
+                        shareable: next.shareable,
+                        defaultRoleCode: next.defaultRoleCode,
+                        archivedAt: next.archivedAt,
+                        updatedAt: next.updatedAt
+                      }
+                    : next
+                );
+                refreshApps();
+              }}
+              onDeleted={() => {
+                deletedApps.current.add(draft.id);
+                removeRecentApp(draft.id);
+                setAppId(null);
+                setDraft(null);
+                setSelectedKey('apps');
+                refreshApps();
+              }}
+              onOpenReleases={() => setSelectedKey('release')}
+              onImportMetadata={() => setAppModal({ step: 1, source: 'import' })}
+            />
           ) : selectedKey === 'home' ? (
                 <AppWorkbench
                   app={draft}
@@ -1043,6 +1154,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                   draft={draft}
                   initialMenuId={runtimeMenuId}
                   initialMode={runtimeInitialMode}
+                  archived={Boolean(summary?.archived)}
                 />
               ) : selectedKey === 'release' ? (
                 <ReleasePanel app={draft} summary={summary} onRefreshSummary={refreshApps} />
@@ -1215,11 +1327,31 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 </div>
               )}
 
+      <CommandPalette
+        open={paletteOpen}
+        apps={apps}
+        currentAppId={appId}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={(key) => {
+          if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
+          setSelectedKey(key as NavKey);
+        }}
+        onSelectApp={switchApp}
+        onCreateApp={() => setAppModal({})}
+        onSearchApps={() => {
+          if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
+          setSelectedKey('apps');
+          setSearchSignal((previous) => previous + 1);
+        }}
+      />
+
       <AppCreateWizard
-        open={appModal}
+        open={appModal !== null}
         apps={apps}
         fieldTypes={fieldTypes}
-        onCancel={() => setAppModal(false)}
+        initialStep={appModal?.step}
+        initialSource={appModal?.source}
+        onCancel={() => setAppModal(null)}
         onCreated={appCreated}
       />
 

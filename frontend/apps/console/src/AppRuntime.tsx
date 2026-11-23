@@ -21,6 +21,7 @@ import {
   SkeletonCard,
   SkeletonTable,
   StatCards,
+  StatusTag,
   tokens
 } from '@daos/ui';
 import type { SchemaApp } from '@daos/metadata';
@@ -673,13 +674,16 @@ export function AppRuntime({
   appId,
   draft,
   initialMenuId,
-  initialMode
+  initialMode,
+  archived = false
 }: {
   appId: string;
   draft?: SchemaApp;
   initialMenuId?: string | null;
   /** 应用中心「预览 / 运行」入口决定的初始形态，进入后仍可手动切换。 */
   initialMode?: 'runtime' | 'preview';
+  /** 归档应用的运行端只读：隐藏新增/编辑入口，写请求由服务端拒绝。 */
+  archived?: boolean;
 }) {
   const { message } = AntApp.useApp();
   const [mode, setMode] = useState<'runtime' | 'preview'>(initialMode ?? 'runtime');
@@ -838,6 +842,11 @@ export function AppRuntime({
             {mode === 'preview' ? '设计预览 · 当前草稿结构' : '运行态 · 最近一次发布版本'}
           </Typography.Text>
         </div>
+        {archived ? (
+          <StatusTag tone="warning" dot>
+            已归档 · 只读
+          </StatusTag>
+        ) : null}
         <div style={{ flex: 1 }} />
         <Button size="small" onClick={refreshShell}>
           刷新
@@ -854,6 +863,15 @@ export function AppRuntime({
           />
         ) : null}
       </div>
+
+      {archived ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ borderRadius: 0, borderColor: tokens.colorWarningBorder }}
+          message="应用已归档，运行端为只读，新增、编辑与删除操作会被拒绝。"
+        />
+      ) : null}
 
       {menus !== null && menus.length > 0 ? (
         <div
@@ -1001,7 +1019,7 @@ export function AppRuntime({
                     formCode={formCode}
                     reloadKey={reloadKey}
                     onCreate={
-                      formCode ? () => setEditor({ formCode }) : undefined
+                      formCode && !archived ? () => setEditor({ formCode }) : undefined
                     }
                     onOpenRecord={
                       formCode
@@ -1035,7 +1053,9 @@ export function AppRuntime({
             formCode={activeFormCode}
             reloadKey={reloadKey}
             onCreate={
-              activeFormCode ? () => setEditor({ formCode: activeFormCode }) : undefined
+              activeFormCode && !archived
+                ? () => setEditor({ formCode: activeFormCode })
+                : undefined
             }
             onOpenRecord={
               activeFormCode
@@ -1053,7 +1073,7 @@ export function AppRuntime({
         title="记录详情"
         onClose={() => setViewer(null)}
         extra={
-          viewer ? (
+          viewer && !archived ? (
             <Button
               type="primary"
               onClick={() => {
