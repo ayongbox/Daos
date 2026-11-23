@@ -48,7 +48,13 @@ import {
 import { AdminDepartments } from './AdminDepartments';
 import { AdminDictionaries } from './AdminDictionaries';
 import { AdminMembers } from './AdminMembers';
-import { AppCenter, type AppOpenTarget } from './AppCenter';
+import {
+  AppCenter,
+  AppCenterStatus,
+  AppCenterToolbar,
+  useAppCenterFilters,
+  type AppOpenTarget
+} from './AppCenter';
 import { AppCreateWizard } from './AppCreateWizard';
 import { AppRuntime } from './AppRuntime';
 import { AppWorkbench } from './AppWorkbench';
@@ -209,6 +215,9 @@ interface RelationFormValues {
 export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   const { message, modal } = AntApp.useApp();
   const [apps, setApps] = useState<AppSummary[]>([]);
+  const [appsLoading, setAppsLoading] = useState(true);
+  const [appsError, setAppsError] = useState<string | null>(null);
+  const appCenterFilters = useAppCenterFilters();
   const [appId, setAppId] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<NavKey>('apps');
   const [runtimeMenuId, setRuntimeMenuId] = useState<string | null>(null);
@@ -259,7 +268,14 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
 
   /** 重新拉取应用列表，用于发布或返回列表时刷新发布状态。 */
   function refreshApps() {
-    api.listApps().then(setApps).catch(showError);
+    api
+      .listApps()
+      .then((list) => {
+        setApps(list);
+        setAppsError(null);
+      })
+      .catch((cause) => setAppsError(errorText(cause, '应用列表加载失败') ?? '应用列表加载失败'))
+      .finally(() => setAppsLoading(false));
   }
 
   useEffect(() => {
@@ -891,14 +907,13 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
         </Space>
       }
       toolbar={
+        selectedKey === 'apps' ? (
+          <AppCenterToolbar apps={apps} filters={appCenterFilters} onCreate={() => setAppModal(true)} />
+        ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
           <Typography.Text strong>{NAV_LABELS[selectedKey]}</Typography.Text>
           <div style={{ flex: 1 }} />
-          {selectedKey === 'apps' ? (
-            <Button type="primary" onClick={() => setAppModal(true)}>
-              新建应用
-            </Button>
-          ) : appId && draft && DRAFT_ACTION_KEYS.has(selectedKey) ? (
+          {appId && draft && DRAFT_ACTION_KEYS.has(selectedKey) ? (
             <Space size={8} wrap>
               <Button type="text" onClick={openPreview}>
                 预览迁移
@@ -917,9 +932,12 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
             </Space>
           ) : null}
         </div>
+        )
       }
       status={
-        appId && draft ? (
+        selectedKey === 'apps' ? (
+          <AppCenterStatus apps={apps} />
+        ) : appId && draft ? (
           <>
             <span>
               保存状态：
@@ -950,6 +968,10 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       {selectedKey === 'apps' ? (
             <AppCenter
               apps={apps}
+              filters={appCenterFilters}
+              loading={appsLoading}
+              error={appsError}
+              onRetry={refreshApps}
               onCreate={() => setAppModal(true)}
               onOpen={openApp}
               onDelete={deleteApp}

@@ -18,3 +18,34 @@ body {
 .ant-table-row:focus-within .daos-row-actions {
   opacity: 1;
 }
+
+/* 应用卡：悬停才出操作按钮，发布徽标同时淡出 */
+.daos-appcard-acts {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+  white-space: nowrap;
+}
+
+.daos-appcard-badge {
+  transition: opacity 150ms ease-out;
+}
+
+.daos-appcard:hover .daos-appcard-acts,
+.daos-appcard:focus-within .daos-appcard-acts {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.daos-appcard:hover .daos-appcard-badge,
+.daos-appcard:focus-within .daos-appcard-badge {
+  opacity: 0;
+}

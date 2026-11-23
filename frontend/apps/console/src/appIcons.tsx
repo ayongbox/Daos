@@ -170,16 +170,30 @@ function resolveIcon(icon?: string | null): IconComponent | null {
   return ICON_MAP.get(key)?.Icon ?? null;
 }
 
-export function AppIcon({ icon, name, size = 40 }: { icon?: string | null; name: string; size?: number }) {
+export function AppIcon({
+  icon,
+  name,
+  size = 40,
+  variant = 'primary'
+}: {
+  icon?: string | null;
+  name: string;
+  size?: number;
+  /** primary：主色浅底（工作台等）；neutral：灰底描边（应用卡等弱化场景）。 */
+  variant?: 'primary' | 'neutral';
+}) {
   const Glyph = resolveIcon(icon);
+  const neutral = variant === 'neutral';
   return (
     <div
       style={{
         width: size,
         height: size,
+        boxSizing: 'border-box',
         borderRadius: tokens.radiusMd,
-        background: tokens.colorPrimaryBg,
-        color: tokens.colorPrimary,
+        background: neutral ? tokens.colorFillTertiary : tokens.colorPrimaryBg,
+        border: neutral ? `1px solid ${tokens.colorBorder}` : 'none',
+        color: neutral ? tokens.colorTextPrimary : tokens.colorPrimary,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
