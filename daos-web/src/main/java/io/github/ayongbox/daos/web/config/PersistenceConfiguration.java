@@ -8,6 +8,7 @@ import io.github.ayongbox.daos.core.spi.FileStore;
 import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.MigrationStore;
+import io.github.ayongbox.daos.core.spi.ReleaseTaskStore;
 import io.github.ayongbox.daos.core.spi.SessionStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAccountStore;
@@ -17,6 +18,7 @@ import io.github.ayongbox.daos.runtime.store.jdbc.JdbcFileStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcIdentityStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcMetadataStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcMigrationStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcReleaseTaskStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcSessionStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcSnapshotStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcStoreSchema;
@@ -24,6 +26,7 @@ import io.github.ayongbox.daos.runtime.store.jdbc.JsonCodec;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
@@ -65,6 +68,12 @@ public class PersistenceConfiguration {
     @Bean
     public MigrationStore migrationStore(JdbcTemplate jdbcTemplate, JsonCodec jsonCodec) {
         return new JdbcMigrationStore(jdbcTemplate, jsonCodec);
+    }
+
+    @Bean
+    @DependsOn("jdbcStoreSchema")
+    public ReleaseTaskStore releaseTaskStore(JdbcTemplate jdbcTemplate, JsonCodec jsonCodec) {
+        return new JdbcReleaseTaskStore(jdbcTemplate, jsonCodec);
     }
 
     @Bean

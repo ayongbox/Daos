@@ -69,6 +69,16 @@ public final class JdbcStoreSchema {
                 """.formatted(largeText),
                 "CREATE INDEX IF NOT EXISTS idx_daos_migration_app ON daos_migration (app_id)",
                 """
+                CREATE TABLE IF NOT EXISTS daos_release_task (
+                  task_id VARCHAR(64) NOT NULL,
+                  app_id VARCHAR(64) NOT NULL,
+                  created_at VARCHAR(40) NOT NULL,
+                  payload %s NOT NULL,
+                  PRIMARY KEY (task_id)
+                )
+                """.formatted(largeText),
+                "CREATE INDEX IF NOT EXISTS idx_daos_release_task_app ON daos_release_task (app_id)",
+                """
                 CREATE TABLE IF NOT EXISTS daos_department (
                   tenant_id VARCHAR(64) NOT NULL,
                   department_id VARCHAR(64) NOT NULL,

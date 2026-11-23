@@ -165,14 +165,13 @@ class MigrationRegressionTest {
     }
 
     @Test
-    void republishingUnchangedDraftKeepsReleaseVersion() {
+    void republishingUnchangedDraftIsRejectedWithoutEmptyLedgerEntry() {
         publishBaseline(List.of(titleField()));
 
         metadataStore.saveDraft(app(1, List.of(titleField())));
-        MigrationRecord record = service.apply(APP_ID, "tester");
 
-        assertEquals(MigrationStatus.APPLIED, record.status());
-        assertEquals(0, record.stepCount());
+        assertThrows(IllegalArgumentException.class, () -> service.apply(APP_ID, "tester"));
+        assertEquals(1, service.history(APP_ID).size());
         assertEquals(1, snapshotStore.findActive(APP_ID).orElseThrow().releaseVersion());
     }
 

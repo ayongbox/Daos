@@ -35,6 +35,7 @@ import io.github.ayongbox.daos.core.metadata.table.SchemaTable;
 import io.github.ayongbox.daos.core.metadata.table.TableOptions;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
+import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.audit.AuditLog;
 import io.github.ayongbox.daos.runtime.audit.InMemoryAuditStore;
 import io.github.ayongbox.daos.runtime.engine.PublishService;
@@ -63,6 +64,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -146,7 +148,8 @@ class SubformApiTest {
         SubformService subformService = new SubformService(
                 snapshotStore, dataAccess, queryService, writeService, relationService);
         FormRecordController controller = new FormRecordController(
-                subformService, permissionService, new DaosPermissionChecker(permissionService));
+                subformService, permissionService, new DaosPermissionChecker(permissionService),
+                new AppService(metadataStore, identityStore, snapshotStore, Clock.systemUTC()));
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();

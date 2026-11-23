@@ -4,6 +4,7 @@ import io.github.ayongbox.baseon.core.model.CommonErrorCode;
 import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationException;
 import io.github.ayongbox.daos.runtime.exec.WriteConflictException;
+import io.github.ayongbox.daos.runtime.engine.ReleaseStateException;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.runtime.app.AppArchivedException;
 import io.github.ayongbox.daos.runtime.app.AppNotPublishedException;
@@ -49,6 +50,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AppNotPublishedException.class)
     public ResponseEntity<R<Void>> handleNotPublished(AppNotPublishedException error) {
         return fail(404, CommonErrorCode.NOT_FOUND, error.getMessage());
+    }
+
+    @ExceptionHandler(ReleaseStateException.class)
+    public ResponseEntity<R<Void>> handleReleaseConflict(ReleaseStateException error) {
+        return fail(409, CommonErrorCode.DUPLICATE_REQUEST, error.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

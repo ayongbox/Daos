@@ -180,6 +180,42 @@ class SchemaEvolutionServiceTest {
     }
 
     @Test
+    void metadataOnlyChangePublishesWithoutSql() {
+        metadataStore.saveDraft(app(1, List.of(titleField())));
+        service.apply(APP_ID, "tester");
+
+        SchemaApp draft = app(2, List.of(titleField()));
+        metadataStore.saveDraft(new SchemaApp(
+                draft.id(), draft.code(), "客户管理", draft.description(), draft.icon(), draft.status(),
+                draft.tables(), draft.forms(), draft.permissions(), draft.ext(),
+                draft.createdBy(), draft.createdAt(), draft.updatedBy(), draft.updatedAt(),
+                draft.deleted(), draft.schemaVersion()));
+
+        MigrationPlan plan = service.preview(APP_ID);
+        assertTrue(plan.steps().isEmpty());
+        MigrationRecord record = service.apply(APP_ID, "tester");
+
+        assertEquals(MigrationStatus.APPLIED, record.status());
+        assertEquals(2, snapshotStore.findActive(APP_ID).orElseThrow().releaseVersion());
+        assertEquals(2, service.history(APP_ID).size());
+    }
+
+    @Test
+    void rollbackToRejectsVersionHigherThanActive() {
+        metadataStore.saveDraft(app(1, List.of(titleField())));
+        service.apply(APP_ID, "tester");
+        metadataStore.saveDraft(app(2, List.of(titleField(), summaryField())));
+        service.apply(APP_ID, "tester");
+        metadataStore.saveDraft(app(3, List.of(titleField(), summaryField(), ownerField())));
+        service.apply(APP_ID, "tester");
+        service.rollbackTo(APP_ID, 1, "tester");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.rollbackTo(APP_ID, 2, "tester"));
+        assertEquals(1, snapshotStore.findActive(APP_ID).orElseThrow().releaseVersion());
+    }
+
+    @Test
     void rollbackToRejectsActiveAndMissingVersions() {
         metadataStore.saveDraft(app(1, List.of(titleField())));
         service.apply(APP_ID, "tester");

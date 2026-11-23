@@ -4,9 +4,14 @@ import io.github.ayongbox.daos.core.pipeline.ddl.MigrationCompiler;
 import io.github.ayongbox.daos.core.pipeline.dialect.SqlDialect;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.MigrationStore;
+import io.github.ayongbox.daos.core.spi.ReleaseTaskStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
+import io.github.ayongbox.daos.runtime.app.AppHealthService;
+import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.audit.AuditLog;
 import io.github.ayongbox.daos.runtime.engine.PublishService;
+import io.github.ayongbox.daos.runtime.engine.ReleaseExecutionService;
+import io.github.ayongbox.daos.runtime.engine.ReleasePreflightService;
 import io.github.ayongbox.daos.runtime.engine.SchemaEvolutionService;
 import io.github.ayongbox.daos.runtime.engine.ddl.DefaultMigrationCompiler;
 import io.github.ayongbox.daos.runtime.engine.dialect.H2Dialect;
@@ -23,6 +28,7 @@ import io.github.ayongbox.daos.runtime.view.ViewService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import javax.sql.DataSource;
 
@@ -116,5 +122,38 @@ public class DataConfiguration {
         return new SchemaEvolutionService(
                 metadataStore, snapshotStore, migrationStore, migrationCompiler,
                 dataAccessFacade, sqlDialect);
+    }
+
+    @Bean(destroyMethod = "shutdown")
+    public ThreadPoolTaskExecutor releaseTaskExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("daos-release-");
+        return executor;
+    }
+
+    @Bean
+    public ReleasePreflightService releasePreflightService(
+            MetadataStore metadataStore,
+            SnapshotStore snapshotStore,
+            AppService appService,
+            AppHealthService appHealthService,
+            SchemaEvolutionService schemaEvolutionService) {
+        return new ReleasePreflightService(
+                metadataStore, snapshotStore, appService, appHealthService, schemaEvolutionService);
+    }
+
+    @Bean
+    public ReleaseExecutionService releaseExecutionService(
+            ReleasePreflightService releasePreflightService,
+            SchemaEvolutionService schemaEvolutionService,
+            SnapshotStore snapshotStore,
+            ReleaseTaskStore releaseTaskStore,
+            ThreadPoolTaskExecutor releaseTaskExecutor) {
+        return new ReleaseExecutionService(
+                releasePreflightService, schemaEvolutionService, snapshotStore,
+                releaseTaskStore, releaseTaskExecutor);
     }
 }

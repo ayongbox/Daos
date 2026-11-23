@@ -5,6 +5,7 @@ import io.github.ayongbox.daos.core.audit.AuditEvent;
 import io.github.ayongbox.daos.core.audit.AuditOutcome;
 import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.core.file.FileObject;
+import io.github.ayongbox.daos.core.ir.MigrationPlan;
 import io.github.ayongbox.daos.core.metadata.app.SchemaApp;
 import io.github.ayongbox.daos.core.metadata.common.MetadataStatus;
 import io.github.ayongbox.daos.core.metadata.common.ResourceType;
@@ -18,22 +19,31 @@ import io.github.ayongbox.daos.core.metadata.identity.RoleScope;
 import io.github.ayongbox.daos.core.migration.MigrationRecord;
 import io.github.ayongbox.daos.core.migration.MigrationStatus;
 import io.github.ayongbox.daos.core.pipeline.Dialect;
+import io.github.ayongbox.daos.core.release.ReleaseTask;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
+import io.github.ayongbox.daos.core.spi.ReleaseTaskStore;
+import io.github.ayongbox.daos.runtime.engine.dialect.H2Dialect;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAccountStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAuditStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcFileStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcIdentityStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcMetadataStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcMigrationStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcReleaseTaskStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcSessionStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcSnapshotStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcStoreSchema;
 import io.github.ayongbox.daos.runtime.store.jdbc.JsonCodec;
 
+import io.github.ayongbox.daos.web.config.PersistenceConfiguration;
+
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import javax.sql.DataSource;
 
 import java.time.Instant;
 import java.util.List;
@@ -124,6 +134,65 @@ class JdbcStorePersistenceTest {
         assertEquals(List.of("m1"), restarted.listByApp("app-1").stream()
                 .map(MigrationRecord::id).toList());
         assertThrows(IllegalStateException.class, () -> restarted.append(record));
+    }
+
+    @Test
+    void releaseTaskRoundTripsFrozenContextAndProgress() {
+        JdbcReleaseTaskStore store = new JdbcReleaseTaskStore(jdbc, codec);
+        SchemaApp app = app("app-1", "demo", "Demo");
+        MigrationPlan plan = new MigrationPlan(
+                "app-1", "s0", 0L, "s1", 1L,
+                List.of(new MigrationPlan.MigrationStep(
+                        MigrationPlan.Operation.CREATE_TABLE, "users", "users",
+                        "CREATE TABLE users (id VARCHAR(64))", "DROP TABLE users")));
+        ReleaseTask task = new ReleaseTask(
+                "release-1", "app-1", app, plan, "draft-hash", "s0", 1L,
+                ReleaseTask.Status.RUNNING, ReleaseTask.Phase.MIGRATE, 1, 1,
+                "第一版", "tester", null, false, ReleaseTask.RecoveryStatus.NOT_APPLICABLE,
+                null, null, null, null, TIMESTAMP, TIMESTAMP, null,
+                List.of(new ReleaseTask.Acknowledgement(
+                        "tester", TIMESTAMP, "DROP_TABLE", "确认删除表")),
+                List.of(new ReleaseTask.Event(
+                        TIMESTAMP, ReleaseTask.EventLevel.INFO, ReleaseTask.Phase.MIGRATE,
+                        "第一条 SQL 执行成功", 1)));
+        store.append(task);
+        store.update(task.withTerminal(
+                ReleaseTask.Status.FAILED, ReleaseTask.RecoveryStatus.CLEAN,
+                "boom", null, null, null, "2026-01-02T00:00:00Z",
+                new ReleaseTask.Event(
+                        "2026-01-02T00:00:00Z", ReleaseTask.EventLevel.ERROR,
+                        ReleaseTask.Phase.MIGRATE, "发布失败", 1)));
+
+        JdbcReleaseTaskStore restarted = new JdbcReleaseTaskStore(jdbc, codec);
+
+        ReleaseTask loaded = restarted.findById("release-1").orElseThrow();
+        assertEquals(ReleaseTask.Status.FAILED, loaded.status());
+        assertEquals(ReleaseTask.RecoveryStatus.CLEAN, loaded.recoveryStatus());
+        assertEquals("Demo", loaded.draft().displayName());
+        assertEquals("CREATE TABLE users (id VARCHAR(64))", loaded.plan().steps().get(0).forwardSql());
+        assertEquals("DROP_TABLE", loaded.acknowledgements().get(0).code());
+        assertEquals(2, loaded.events().size());
+        assertEquals("release-1", restarted.findLatest("app-1").orElseThrow().taskId());
+        assertTrue(restarted.listRunning().isEmpty());
+        assertThrows(IllegalStateException.class, () -> restarted.append(task));
+    }
+
+    @Test
+    void releaseRecoveryInitializesSchemaBeforeFirstQuery() {
+        JdbcDataSource dataSource = new JdbcDataSource();
+        dataSource.setURL("jdbc:h2:mem:daos_release_startup_"
+                + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1");
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.registerBean("releaseRecoveryProbe", Object.class, () -> {
+                assertTrue(context.getBean(ReleaseTaskStore.class).listRunning().isEmpty());
+                return new Object();
+            });
+            context.registerBean(DataSource.class, () -> dataSource);
+            context.registerBean(H2Dialect.class, H2Dialect::new);
+            context.register(PersistenceConfiguration.class);
+
+            context.refresh();
+        }
     }
 
     @Test

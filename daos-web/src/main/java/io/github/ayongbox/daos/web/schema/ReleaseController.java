@@ -3,70 +3,190 @@ package io.github.ayongbox.daos.web.schema;
 import io.github.ayongbox.baseon.core.context.SecurityUtil;
 import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.baseon.core.secure.PermissionChecker;
+import io.github.ayongbox.daos.core.auth.Session;
+import io.github.ayongbox.daos.core.release.ReleaseTask;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
+import io.github.ayongbox.daos.runtime.engine.ReleaseExecutionService;
+import io.github.ayongbox.daos.runtime.engine.ReleasePreflightService;
 import io.github.ayongbox.daos.runtime.engine.SchemaEvolutionService;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
+import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Objects;
 
-/**
- * 发布版本管理：版本列表查询与回滚到任意历史版本。
- *
- * <p>版本列表按发布版本倒序返回，{@code active} 标记当前生效版本；
- * 回滚与查询均要求 {@code app:design} 权限。</p>
- */
+/** 发布预检、持久化任务、版本列表及同源回滚预览。 */
 @RestController
 @RequestMapping("/api/apps/{appId}/releases")
 public class ReleaseController {
 
     private static final String DESIGN_PERMISSION = "app:design";
+    private static final String PUBLISH_PERMISSION = "app:publish";
 
     private final SnapshotStore snapshotStore;
     private final SchemaEvolutionService evolutionService;
     private final PermissionChecker permissionChecker;
+    private final ReleasePreflightService preflightService;
+    private final ReleaseExecutionService executionService;
 
+    /** 兼容只使用版本列表与旧同步回滚的既有测试装配。 */
     public ReleaseController(
             SnapshotStore snapshotStore,
             SchemaEvolutionService evolutionService,
             PermissionChecker permissionChecker) {
+        this(snapshotStore, evolutionService, permissionChecker, null, null);
+    }
+
+    @Autowired
+    public ReleaseController(
+            SnapshotStore snapshotStore,
+            SchemaEvolutionService evolutionService,
+            PermissionChecker permissionChecker,
+            ReleasePreflightService preflightService,
+            ReleaseExecutionService executionService) {
         this.snapshotStore = snapshotStore;
         this.evolutionService = evolutionService;
         this.permissionChecker = permissionChecker;
+        this.preflightService = preflightService;
+        this.executionService = executionService;
     }
 
     @GetMapping
     public R<List<ReleaseView>> list(@PathVariable String appId) {
-        requireDesign(appId);
+        require(appId, DESIGN_PERMISSION);
+        return R.ok(versions(appId));
+    }
+
+    @GetMapping("/preflight")
+    public R<ReleasePreflightService.PreflightReport> preflight(
+            @PathVariable String appId,
+            HttpServletRequest request) {
+        require(appId, DESIGN_PERMISSION);
+        boolean canPublish = permissionChecker.hasPermission(appId, PUBLISH_PERMISSION);
+        return R.ok(requirePreflightService().preflight(session(request).tenantId(), appId, canPublish));
+    }
+
+    @PostMapping("/tasks")
+    public R<ReleaseTaskView> start(
+            @PathVariable String appId,
+            @RequestBody StartRequest body,
+            HttpServletRequest request) {
+        require(appId, PUBLISH_PERMISSION);
+        ReleaseTask task = requireExecutionService().start(
+                session(request).tenantId(), appId, operator(),
+                new ReleaseExecutionService.StartCommand(
+                        body.expectedDraftHash(), body.expectedActiveSnapshotId(), body.remark(),
+                        body.acknowledgedCheckCodes()));
+        return R.ok(ReleaseTaskView.of(task));
+    }
+
+    @GetMapping("/tasks/current")
+    public R<ReleaseTaskView> current(@PathVariable String appId) {
+        require(appId, DESIGN_PERMISSION);
+        return R.ok(requireExecutionService().findLatest(appId)
+                .map(ReleaseTaskView::of)
+                .orElse(null));
+    }
+
+    @GetMapping("/tasks/{taskId}")
+    public R<ReleaseTaskView> task(@PathVariable String appId, @PathVariable String taskId) {
+        require(appId, DESIGN_PERMISSION);
+        return R.ok(ReleaseTaskView.of(requireTask(appId, taskId)));
+    }
+
+    @PostMapping("/tasks/{taskId}/cancel")
+    public R<ReleaseTaskView> cancel(@PathVariable String appId, @PathVariable String taskId) {
+        require(appId, PUBLISH_PERMISSION);
+        requireTask(appId, taskId);
+        return R.ok(ReleaseTaskView.of(requireExecutionService().cancel(taskId, operator())));
+    }
+
+    @PostMapping("/tasks/{taskId}/retry")
+    public R<ReleaseTaskView> retry(
+            @PathVariable String appId,
+            @PathVariable String taskId,
+            @RequestBody RetryRequest body) {
+        require(appId, PUBLISH_PERMISSION);
+        requireTask(appId, taskId);
+        ReleaseTask task = requireExecutionService().retry(
+                taskId, operator(), new ReleaseExecutionService.RetryCommand(
+                        body.expectedActiveSnapshotId(), body.remark(), body.acknowledgedCheckCodes()));
+        return R.ok(ReleaseTaskView.of(task));
+    }
+
+    @GetMapping("/{releaseVersion}/rollback-preview")
+    public R<SchemaEvolutionService.RollbackPreview> rollbackPreview(
+            @PathVariable String appId,
+            @PathVariable long releaseVersion) {
+        require(appId, DESIGN_PERMISSION);
+        return R.ok(evolutionService.rollbackPreview(appId, releaseVersion));
+    }
+
+    @PostMapping("/{releaseVersion}/rollback")
+    public R<List<ReleaseView>> rollback(
+            @PathVariable String appId,
+            @PathVariable long releaseVersion,
+            @RequestBody RollbackRequest body) {
+        require(appId, PUBLISH_PERMISSION);
+        if (body.expectedActiveSnapshotId() == null || body.expectedActiveSnapshotId().isBlank()) {
+            throw new IllegalArgumentException("expectedActiveSnapshotId 不能为空");
+        }
+        evolutionService.rollbackTo(
+                appId, releaseVersion, body.expectedActiveSnapshotId(), operator());
+        return R.ok(versions(appId));
+    }
+
+    private List<ReleaseView> versions(String appId) {
         String activeId = snapshotStore.findActive(appId)
                 .map(SchemaSnapshot::snapshotId)
                 .orElse(null);
-        return R.ok(snapshotStore.listByApp(appId).stream()
+        return snapshotStore.listByApp(appId).stream()
                 .map(snapshot -> new ReleaseView(
                         snapshot.releaseVersion(), snapshot.snapshotId(), snapshot.contentHash(),
                         snapshot.createdBy(), snapshot.createdAt(), snapshot.remark(),
                         snapshot.snapshotId().equals(activeId)))
-                .toList());
+                .toList();
     }
 
-    @PostMapping("/{releaseVersion}/rollback")
-    public R<Void> rollback(
-            @PathVariable String appId, @PathVariable long releaseVersion) {
-        requireDesign(appId);
-        evolutionService.rollbackTo(appId, releaseVersion, operator());
-        return R.ok();
-    }
-
-    private void requireDesign(String appId) {
-        if (!permissionChecker.hasPermission(appId, DESIGN_PERMISSION)) {
-            throw new AccessDeniedException("无权限执行 " + DESIGN_PERMISSION);
+    private ReleaseTask requireTask(String appId, String taskId) {
+        ReleaseTask task = requireExecutionService().findById(taskId)
+                .orElseThrow(() -> new IllegalArgumentException("发布任务不存在: " + taskId));
+        if (!appId.equals(task.appId())) {
+            throw new IllegalArgumentException("发布任务不属于当前应用");
         }
+        return task;
+    }
+
+    private ReleasePreflightService requirePreflightService() {
+        return Objects.requireNonNull(preflightService, "发布预检服务未配置");
+    }
+
+    private ReleaseExecutionService requireExecutionService() {
+        return Objects.requireNonNull(executionService, "发布任务服务未配置");
+    }
+
+    private void require(String appId, String permission) {
+        if (!permissionChecker.hasPermission(appId, permission)) {
+            throw new AccessDeniedException("无权限执行 " + permission);
+        }
+    }
+
+    private static Session session(HttpServletRequest request) {
+        Object value = request.getAttribute(SessionAuthInterceptor.SESSION_ATTRIBUTE);
+        if (value instanceof Session session) {
+            return session;
+        }
+        throw new IllegalStateException("未登录或会话已过期");
     }
 
     private static String operator() {
@@ -74,9 +194,19 @@ public class ReleaseController {
         return username == null || username.isBlank() ? "system" : username;
     }
 
-    /**
-     * 发布版本视图。{@code active} 为当前生效版本标记。
-     */
+    public record StartRequest(
+            String expectedDraftHash,
+            String expectedActiveSnapshotId,
+            String remark,
+            List<String> acknowledgedCheckCodes) { }
+
+    public record RetryRequest(
+            String expectedActiveSnapshotId,
+            String remark,
+            List<String> acknowledgedCheckCodes) { }
+
+    public record RollbackRequest(String expectedActiveSnapshotId) { }
+
     public record ReleaseView(
             long releaseVersion,
             String snapshotId,
@@ -84,6 +214,42 @@ public class ReleaseController {
             String createdBy,
             String createdAt,
             String remark,
-            boolean active) {
+            boolean active) { }
+
+    /** 不携带冻结 SchemaApp 与 MigrationPlan 的轮询视图。 */
+    public record ReleaseTaskView(
+            String taskId,
+            String appId,
+            String draftHash,
+            String activeSnapshotId,
+            long targetVersion,
+            ReleaseTask.Status status,
+            ReleaseTask.Phase phase,
+            int currentSqlIndex,
+            int totalSql,
+            String remark,
+            String operator,
+            String retryOf,
+            boolean cancelRequested,
+            ReleaseTask.RecoveryStatus recoveryStatus,
+            String error,
+            String compensationError,
+            String publishedSnapshotId,
+            Long publishedVersion,
+            String createdAt,
+            String startedAt,
+            String finishedAt,
+            List<ReleaseTask.Acknowledgement> acknowledgements,
+            List<ReleaseTask.Event> events) {
+
+        public static ReleaseTaskView of(ReleaseTask task) {
+            return new ReleaseTaskView(
+                    task.taskId(), task.appId(), task.draftHash(), task.activeSnapshotId(),
+                    task.targetVersion(), task.status(), task.phase(), task.currentSqlIndex(),
+                    task.totalSql(), task.remark(), task.operator(), task.retryOf(),
+                    task.cancelRequested(), task.recoveryStatus(), task.error(), task.compensationError(),
+                    task.publishedSnapshotId(), task.publishedVersion(), task.createdAt(),
+                    task.startedAt(), task.finishedAt(), task.acknowledgements(), task.events());
+        }
     }
 }

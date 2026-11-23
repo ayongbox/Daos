@@ -6,7 +6,7 @@ import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 
-import java.time.Instant;
+import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -24,10 +24,16 @@ public final class PublishService {
     private final SnapshotStore snapshotStore;
     private final SchemaNormalizer normalizer;
     private final SchemaContentHasher contentHasher;
+    private final Clock clock;
 
     public PublishService(MetadataStore metadataStore, SnapshotStore snapshotStore) {
+        this(metadataStore, snapshotStore, Clock.systemUTC());
+    }
+
+    public PublishService(MetadataStore metadataStore, SnapshotStore snapshotStore, Clock clock) {
         this.metadataStore = Objects.requireNonNull(metadataStore, "metadataStore");
         this.snapshotStore = Objects.requireNonNull(snapshotStore, "snapshotStore");
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.normalizer = new SchemaNormalizer();
         this.contentHasher = new SchemaContentHasher();
     }
@@ -48,7 +54,21 @@ public final class PublishService {
 
         SchemaApp draft = metadataStore.findDraft(appId)
                 .orElseThrow(() -> new IllegalStateException("应用草稿不存在: " + appId));
+        return publish(draft, operator, remark);
+    }
 
+    /** 发布调用方冻结的草稿，不再回查 MetadataStore。 */
+    public SchemaSnapshot publish(SchemaApp draft, String operator) {
+        return publish(draft, operator, null);
+    }
+
+    public SchemaSnapshot publish(SchemaApp draft, String operator, String remark) {
+        Objects.requireNonNull(draft, "draft");
+        if (operator == null || operator.isBlank()) {
+            throw new IllegalArgumentException("发布人不能为空");
+        }
+
+        String appId = draft.id();
         long releaseVersion = snapshotStore.latestReleaseVersion(appId) + 1;
         String snapshotId = Ids.ulid();
 
@@ -69,7 +89,7 @@ public final class PublishService {
                 draft.schemaVersion(),
                 contentHash,
                 operator,
-                Instant.now().toString(),
+                clock.instant().toString(),
                 remark,
                 draft);
 

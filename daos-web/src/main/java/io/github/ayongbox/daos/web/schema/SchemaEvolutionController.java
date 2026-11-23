@@ -84,7 +84,7 @@ public class SchemaEvolutionController {
 
     @PostMapping("/migrations/{migrationId}/rollback")
     public R<Void> rollback(@PathVariable String appId, @PathVariable String migrationId) {
-        requireDesign(appId);
+        require(appId, PUBLISH_PERMISSION);
         evolutionService.rollback(appId, migrationId, operator());
         return R.ok();
     }

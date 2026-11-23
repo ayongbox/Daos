@@ -9,7 +9,6 @@ import {
   Input,
   InputNumber,
   List,
-  Modal,
   Select,
   Space,
   Switch,
@@ -43,8 +42,7 @@ import {
   errorText,
   type AppSummary,
   type FieldTypeTemplate,
-  type MigrationPlan,
-  type MigrationRecord
+  type ReleaseRepairRoute
 } from './api';
 import { AdminDepartments } from './AdminDepartments';
 import { AdminDictionaries } from './AdminDictionaries';
@@ -65,7 +63,7 @@ import { CommandPalette } from './CommandPalette';
 import { ComponentGallery } from './ComponentGallery';
 import { FormDesigner } from './FormDesigner';
 import { PageDesigner } from './PageDesigner';
-import { ReleasePanel } from './ReleasePanel';
+import { ReleasePanel, type ReleasePanelTab } from './ReleasePanel';
 import { ViewDesigner } from './ViewDesigner';
 import { scaffoldTablePage } from './pageScaffold';
 import { removeRecentApp, touchRecentApp } from './recentApps';
@@ -258,14 +256,13 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   const [loading, setLoading] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [searchSignal, setSearchSignal] = useState(0);
+  const [releaseTab, setReleaseTab] = useState<ReleasePanelTab>('preflight');
 
   const [appModal, setAppModal] = useState<{ step?: number; source?: CreateSource } | null>(null);
   const [tableModal, setTableModal] = useState<{ tableId?: string } | null>(null);
   const [fieldModal, setFieldModal] = useState<{ tableId: string; fieldId?: string } | null>(null);
   const [indexModal, setIndexModal] = useState(false);
   const [relationModal, setRelationModal] = useState(false);
-  const [preview, setPreview] = useState<MigrationPlan | null>(null);
-  const [history, setHistory] = useState<MigrationRecord[] | null>(null);
 
   const [tableForm] = Form.useForm<{ code: string; displayName: string }>();
   const [fieldForm] = Form.useForm<FieldFormValues>();
@@ -738,73 +735,22 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     relationForm.resetFields();
   }
 
-  async function openPreview() {
-    if (!draft) return;
-    try {
-      setPreview(await api.preview(draft.id));
-    } catch (cause) {
-      showError(cause);
+  function openRelease(tab: ReleasePanelTab) {
+    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
+    setReleaseTab(tab);
+    setSelectedKey('release');
+  }
+
+  function repairRelease(
+    route: Exclude<ReleaseRepairRoute, 'migration'>,
+    targetId?: string | null
+  ) {
+    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
+    if (route === 'model' && targetId && draft) {
+      const targetTable = draft.tables.find((table) => table.id === targetId);
+      setSelectedTableId(targetTable?.id ?? draft.tables[0]?.id ?? null);
     }
-  }
-
-  async function publish() {
-    if (!draft) return;
-    let remark = '';
-    modal.confirm({
-      title: '发布并执行结构演进？',
-      content: (
-        <Space direction="vertical" size={8} style={{ width: '100%' }}>
-          <Typography.Text type="secondary">
-            将按预览差异执行 DDL 并激活新版本；失败会自动回滚 SQL。
-          </Typography.Text>
-          <Input.TextArea
-            rows={3}
-            placeholder="发布说明（可选）"
-            onChange={(event) => {
-              remark = event.target.value;
-            }}
-          />
-        </Space>
-      ),
-      onOk: async () => {
-        try {
-          await api.apply(draft.id, remark.trim() || null);
-          await reloadDraft(draft.id);
-          refreshApps();
-          message.success('发布成功');
-        } catch (cause) {
-          showError(cause);
-        }
-      }
-    });
-  }
-
-  async function openHistory() {
-    if (!draft) return;
-    try {
-      setHistory(await api.history(draft.id));
-    } catch (cause) {
-      showError(cause);
-    }
-  }
-
-  function rollback(record: MigrationRecord) {
-    if (!draft) return;
-    modal.confirm({
-      title: `回滚到 v${record.fromVersion}？`,
-      content: '只能回滚最近一次成功迁移；被删除列的数据不会恢复。',
-      okType: 'danger',
-      onOk: async () => {
-        try {
-          await api.rollback(draft.id, record.id);
-          await reloadDraft(draft.id);
-          setHistory(await api.history(draft.id));
-          message.success('已回滚');
-        } catch (cause) {
-          showError(cause);
-        }
-      }
-    });
+    setSelectedKey(route);
   }
 
   const fieldColumns: ColumnsType<SchemaField> = [
@@ -995,17 +941,17 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
           <div style={{ flex: 1 }} />
           {appId && draft && DRAFT_ACTION_KEYS.has(selectedKey) ? (
             <Space size={8} wrap>
-              <Button type="text" onClick={openPreview}>
+              <Button type="text" onClick={() => openRelease('migration')}>
                 预览迁移
               </Button>
-              <Button type="text" onClick={openHistory}>
+              <Button type="text" onClick={() => openRelease('history')}>
                 迁移历史
               </Button>
               <Button onClick={saveDraft} disabled={!dirty} loading={loading}>
                 保存草稿
               </Button>
               <Tooltip title={dirty ? '请先保存草稿' : undefined}>
-                <Button type="primary" onClick={publish} disabled={dirty}>
+                <Button type="primary" onClick={() => openRelease('preflight')} disabled={dirty}>
                   发布
                 </Button>
               </Tooltip>
@@ -1157,7 +1103,15 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                   archived={Boolean(summary?.archived)}
                 />
               ) : selectedKey === 'release' ? (
-                <ReleasePanel app={draft} summary={summary} onRefreshSummary={refreshApps} />
+                <ReleasePanel
+                  app={draft}
+                  summary={summary}
+                  activeTab={releaseTab}
+                  onTabChange={setReleaseTab}
+                  onRepair={repairRelease}
+                  onRefreshSummary={refreshApps}
+                  onRefreshDraft={() => reloadDraft(draft.id)}
+                />
               ) : (
                 <div
                   style={{
@@ -1651,70 +1605,6 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
           </Form.Item>
       </ModalForm>
 
-      <Modal
-        title="结构演进预览"
-        open={preview !== null}
-        onCancel={() => setPreview(null)}
-        footer={
-          <Space>
-            <Button onClick={() => setPreview(null)}>关闭</Button>
-            <Button
-              type="primary"
-              disabled={preview?.steps.length === 0}
-              onClick={() => {
-                setPreview(null);
-                publish();
-              }}
-            >
-              执行发布
-            </Button>
-          </Space>
-        }
-        width={900}
-      >
-        {preview && preview.steps.length > 0 ? (
-          <Table
-            rowKey={(step) => `${step.operation}-${step.tableCode}-${step.objectName}`}
-            size="small"
-            pagination={false}
-            dataSource={preview.steps}
-            columns={[
-              { title: '操作', dataIndex: 'operation', width: 140 },
-              { title: '表', dataIndex: 'tableCode', width: 140 },
-              { title: '对象', dataIndex: 'objectName', width: 160 },
-              { title: 'SQL', dataIndex: 'forwardSql' }
-            ]}
-          />
-        ) : (
-          <EmptyState compact title="没有结构差异" />
-        )}
-      </Modal>
-
-      <DetailDrawer title="迁移历史" open={history !== null} onClose={() => setHistory(null)}>
-        <Table
-          rowKey="id"
-          size="small"
-          pagination={false}
-          dataSource={history ?? []}
-          columns={[
-            { title: '版本', render: (_, record) => `${record.fromVersion} → ${record.toVersion}`, width: 100 },
-            { title: '状态', dataIndex: 'status', width: 100 },
-            { title: '步数', dataIndex: 'stepCount', width: 70 },
-            { title: '操作人', dataIndex: 'operator', width: 100 },
-            { title: '时间', dataIndex: 'createdAt' },
-            {
-              title: '操作',
-              width: 90,
-              render: (_, record) =>
-                record.status === 'APPLIED' ? (
-                  <Button type="link" danger size="small" onClick={() => rollback(record)}>
-                    回滚
-                  </Button>
-                ) : null
-            }
-          ]}
-        />
-      </DetailDrawer>
     </AppShell>
   );
 }
