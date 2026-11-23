@@ -19,6 +19,40 @@ body {
   opacity: 1;
 }
 
+/* 应用画廊：三列卡片墙，窗口收窄时退两列 / 单列 */
+.daos-appgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1180px) {
+  .daos-appgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .daos-appgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 骨架卡：与设计稿一致的呼吸动画（不用 spinner） */
+@keyframes daos-skel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.daos-skelcard {
+  animation: daos-skel-pulse 1.6s ease-in-out infinite;
+}
+
 /* 应用卡：悬停才出操作按钮，发布徽标同时淡出 */
 .daos-appcard-acts {
   position: absolute;

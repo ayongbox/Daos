@@ -19,6 +19,7 @@ import {
   Tooltip,
   Typography
 } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { DetailDrawer, EmptyState, ModalForm, SkeletonCard, codeRules, requiredRule, tokens } from '@daos/ui';
 import { AppShell, type AppNavNode } from '@daos/app-shell';
@@ -889,6 +890,11 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       }}
       headerExtra={
         <Space size={8}>
+          {selectedKey === 'apps' ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setAppModal(true)}>
+              新建应用
+            </Button>
+          ) : null}
           {apps.length > 0 ? (
             <Select
               variant="borderless"
@@ -908,7 +914,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       }
       toolbar={
         selectedKey === 'apps' ? (
-          <AppCenterToolbar apps={apps} filters={appCenterFilters} onCreate={() => setAppModal(true)} />
+          <AppCenterToolbar apps={apps} filters={appCenterFilters} />
         ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
           <Typography.Text strong>{NAV_LABELS[selectedKey]}</Typography.Text>
@@ -966,16 +972,18 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       }
     >
       {selectedKey === 'apps' ? (
-            <AppCenter
-              apps={apps}
-              filters={appCenterFilters}
-              loading={appsLoading}
-              error={appsError}
-              onRetry={refreshApps}
-              onCreate={() => setAppModal(true)}
-              onOpen={openApp}
-              onDelete={deleteApp}
-            />
+            <div style={{ padding: '0 8px 4px' }}>
+              <AppCenter
+                apps={apps}
+                filters={appCenterFilters}
+                loading={appsLoading}
+                error={appsError}
+                onRetry={refreshApps}
+                onCreate={() => setAppModal(true)}
+                onOpen={openApp}
+                onDelete={deleteApp}
+              />
+            </div>
           ) : selectedKey === 'admin-members' ? (
             <AdminMembers />
           ) : selectedKey === 'admin-departments' ? (
