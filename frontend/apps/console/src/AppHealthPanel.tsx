@@ -3,14 +3,14 @@ import { useEffect, useState } from 'react';
 import { ErrorState, SkeletonCard, tokens } from '@daos/ui';
 import { api, errorText, type AppHealthReport, type HealthIssue } from './api';
 
-type GroupKey =
+export type HealthGroupKey =
   | 'unboundPages'
   | 'invalidFieldRefs'
   | 'incompleteForms'
   | 'permissionIssues'
   | 'unpublishedChanges';
 
-const GROUPS: Array<{ key: GroupKey; label: string; hint: string }> = [
+const GROUPS: Array<{ key: HealthGroupKey; label: string; hint: string }> = [
   { key: 'unboundPages', label: '未绑定数据源的页面', hint: '页面指向的视图/表单缺失或已删除' },
   { key: 'invalidFieldRefs', label: '无效字段引用', hint: '字段、视图、公式等引用了已删除的字段' },
   { key: 'incompleteForms', label: '未完成表单', hint: '表单缺少字段或未绑定数据表' },
@@ -18,13 +18,19 @@ const GROUPS: Array<{ key: GroupKey; label: string; hint: string }> = [
   { key: 'unpublishedChanges', label: '未发布修改', hint: '搭建改动尚未发布到运行端' }
 ];
 
-/** 应用健康检查：五类问题分组呈现，可展开查看具体条目。 */
-export function AppHealthPanel({ appId }: { appId: string }) {
+/** 应用健康检查：五类问题分组呈现，可展开查看具体条目并直达修复位置。 */
+export function AppHealthPanel({
+  appId,
+  onRepair
+}: {
+  appId: string;
+  onRepair?: (group: HealthGroupKey, issue: HealthIssue) => void;
+}) {
   const [report, setReport] = useState<AppHealthReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [expanded, setExpanded] = useState<GroupKey | null>(null);
+  const [expanded, setExpanded] = useState<HealthGroupKey | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,16 +141,29 @@ export function AppHealthPanel({ appId }: { appId: string }) {
                         {issues.map((issue, index) => (
                           <div
                             key={`${issue.targetId}-${index}`}
+                            onClick={() => onRepair?.(group.key, issue)}
                             style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
                               padding: '6px 8px',
                               background: tokens.colorFillTertiary,
-                              borderRadius: 6
+                              borderRadius: 6,
+                              cursor: onRepair ? 'pointer' : 'default'
                             }}
                           >
-                            <Typography.Text style={{ fontSize: 12 }}>
+                            <Typography.Text style={{ fontSize: 12, flex: 1, minWidth: 0 }}>
                               {issue.targetName ? `${issue.targetName}：` : ''}
                               {issue.message}
                             </Typography.Text>
+                            {onRepair ? (
+                              <Typography.Text
+                                type="secondary"
+                                style={{ fontSize: 12, whiteSpace: 'nowrap' }}
+                              >
+                                去处理 →
+                              </Typography.Text>
+                            ) : null}
                           </div>
                         ))}
                       </Space>

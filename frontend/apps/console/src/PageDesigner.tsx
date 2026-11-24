@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   App as AntApp,
@@ -60,16 +60,30 @@ function toPage(app: SchemaApp, menu: SchemaMenu): AppPage {
 
 export function PageDesigner({
   app,
-  onChange
+  onChange,
+  initialMenuId
 }: {
   app: SchemaApp;
   onChange: (app: SchemaApp) => void;
+  initialMenuId?: string | null;
   }) {
   const { message, modal } = AntApp.useApp();
-  const [selectedMenuId, setSelectedMenuId] = useState<string | null>(null);
+  const [selectedMenuId, setSelectedMenuId] = useState<string | null>(initialMenuId ?? null);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm] = Form.useForm<{ tableId: string }>();
+
+  // 深链：从工作台/健康检查定位到指定页面
+  useEffect(() => {
+    if (!initialMenuId) return;
+    const target = (app.menus ?? []).find(
+      (menu) => menu.id === initialMenuId && !menu.deleted && menu.menuType !== 'TABLE'
+    );
+    if (target) {
+      setSelectedMenuId(target.id);
+      setSelectedBlockId(null);
+    }
+  }, [initialMenuId, app.menus]);
 
   const pages = useMemo(
     () =>

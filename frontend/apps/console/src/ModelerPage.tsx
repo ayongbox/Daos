@@ -43,6 +43,7 @@ import {
   type AppSummary,
   type ApprovalTaskEntry,
   type FieldTypeTemplate,
+  type HealthIssue,
   type ReleaseRepairRoute
 } from './api';
 import { AdminDepartments } from './AdminDepartments';
@@ -60,6 +61,7 @@ import { AppPermissions } from './AppPermissions';
 import { AppRuntime, type RuntimeRecordDeepLink } from './AppRuntime';
 import { AppSettings } from './AppSettings';
 import { AppWorkbench } from './AppWorkbench';
+import type { HealthGroupKey } from './AppHealthPanel';
 import { CommandPalette } from './CommandPalette';
 import { ComponentGallery } from './ComponentGallery';
 import { FormDesigner } from './FormDesigner';
@@ -257,6 +259,9 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   const [appId, setAppId] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<NavKey>('apps');
   const [runtimeMenuId, setRuntimeMenuId] = useState<string | null>(null);
+  const [formInitialId, setFormInitialId] = useState<string | null>(null);
+  const [viewInitialId, setViewInitialId] = useState<string | null>(null);
+  const [pageInitialId, setPageInitialId] = useState<string | null>(null);
   const [runtimeDeepLink, setRuntimeDeepLink] = useState<RuntimeRecordDeepLink | null>(null);
   const runtimeDeepLinkSequence = useRef(0);
   const [runtimeInitialMode, setRuntimeInitialMode] = useState<'runtime' | 'preview'>('runtime');
@@ -372,6 +377,9 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     if (nextAppId !== null) touchRecentApp(nextAppId);
     setRuntimeMenuId(null);
     setRuntimeDeepLink(null);
+    setFormInitialId(null);
+    setViewInitialId(null);
+    setPageInitialId(null);
     setSelectedKey(nextAppId === null ? 'apps' : 'home');
     setAppId(nextAppId);
   }
@@ -382,6 +390,9 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     touchRecentApp(targetAppId);
     setRuntimeMenuId(null);
     setRuntimeDeepLink(null);
+    setFormInitialId(null);
+    setViewInitialId(null);
+    setPageInitialId(null);
     setRuntimeInitialMode(target === 'preview' ? 'preview' : 'runtime');
     setAppId(targetAppId);
     setSelectedKey(
@@ -771,6 +782,43 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     relationForm.resetFields();
   }
 
+  /** 切换主导航并清理/写入设计器深链目标，避免深链 id 残留。 */
+  function openSection(
+    key: NavKey,
+    deepLink?: { formId?: string; viewId?: string; menuId?: string; tableId?: string }
+  ) {
+    setFormInitialId(deepLink?.formId ?? null);
+    setViewInitialId(deepLink?.viewId ?? null);
+    setPageInitialId(deepLink?.menuId ?? null);
+    if (deepLink?.tableId) setSelectedTableId(deepLink.tableId);
+    setSelectedKey(key);
+  }
+
+  /** 健康检查条目 → 对应设计器的修复位置。 */
+  function repairHealth(group: HealthGroupKey, issue: HealthIssue) {
+    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
+    switch (group) {
+      case 'unboundPages':
+        openSection('page', { menuId: issue.targetId });
+        break;
+      case 'invalidFieldRefs': {
+        const isView = (draft?.views ?? []).some((view) => view.id === issue.targetId);
+        openSection(isView ? 'view' : 'model', isView ? { viewId: issue.targetId } : { tableId: issue.targetId });
+        break;
+      }
+      case 'incompleteForms':
+        openSection('form', { formId: issue.targetId });
+        break;
+      case 'permissionIssues':
+        openSection('app-perm');
+        break;
+      case 'unpublishedChanges':
+        setReleaseTab('preflight');
+        openSection('release');
+        break;
+    }
+  }
+
   function openRelease(tab: ReleasePanelTab) {
     if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
     setReleaseTab(tab);
@@ -923,7 +971,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
       selectedKey={selectedKey}
       onSelect={(key) => {
         if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
-        setSelectedKey(key as NavKey);
+        openSection(key as NavKey);
       }}
       headerExtra={
         <Space size={8}>
@@ -1086,27 +1134,30 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 setSelectedKey('apps');
                 refreshApps();
               }}
-              onOpenReleases={() => setSelectedKey('release')}
+              onOpenReleases={() => openSection('release')}
               onImportMetadata={() => setAppModal({ step: 1, source: 'import' })}
             />
           ) : selectedKey === 'home' ? (
                 <AppWorkbench
                   app={draft}
                   summary={summary}
-                  onOpenCapability={(next) => setSelectedKey(next)}
+                  onOpenCapability={(next) => openSection(next)}
                   onOpenPage={(menuId) => {
                     setRuntimeMenuId(menuId);
                     setRuntimeDeepLink(null);
-                    setSelectedKey('runtime');
+                    openSection('runtime');
                   }}
-                  onOpenTable={(tableId) => {
-                    setSelectedTableId(tableId);
-                    setSelectedKey('model');
-                  }}
+                  onOpenTable={(tableId) => openSection('model', { tableId })}
+                  onOpenForm={(formId) => openSection('form', { formId })}
+                  onOpenView={(viewId) => openSection('view', { viewId })}
+                  onOpenPermission={() => openSection('app-perm')}
+                  onOpenRelease={(tab) => openRelease(tab)}
+                  onRepairHealth={repairHealth}
                 />
               ) : selectedKey === 'form' ? (
                 <FormDesigner
                   draft={draft}
+                  initialFormId={formInitialId}
                   onChange={(forms) => {
                     setDraft((previous) => (previous ? { ...previous, forms } : previous));
                     setDirty(true);
@@ -1119,6 +1170,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               ) : selectedKey === 'view' ? (
                 <ViewDesigner
                   app={draft}
+                  initialViewId={viewInitialId}
                   onChange={(next) => {
                     setDraft(next);
                     setDirty(true);
@@ -1127,6 +1179,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               ) : selectedKey === 'page' ? (
                 <PageDesigner
                   app={draft}
+                  initialMenuId={pageInitialId}
                   onChange={(next) => {
                     setDraft(next);
                     setDirty(true);
@@ -1328,7 +1381,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
         onClose={() => setPaletteOpen(false)}
         onNavigate={(key) => {
           if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
-          setSelectedKey(key as NavKey);
+          openSection(key as NavKey);
         }}
         onSelectApp={switchApp}
         onCreateApp={() => setAppModal({})}

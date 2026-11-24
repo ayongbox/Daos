@@ -181,20 +181,32 @@ function conditionFieldOf(field: SchemaField): ConditionField {
 
 export function ViewDesigner({
   app,
-  onChange
+  onChange,
+  initialViewId
 }: {
   app: SchemaApp;
   onChange: (next: SchemaApp) => void;
+  initialViewId?: string | null;
 }) {
   const { message, modal } = AntApp.useApp();
   const views = app.views ?? [];
   const menus = app.menus ?? [];
-  const [selectedViewId, setSelectedViewId] = useState<string | null>(views[0]?.id ?? null);
+  const [selectedViewId, setSelectedViewId] = useState<string | null>(
+    initialViewId ?? views[0]?.id ?? null
+  );
 
   useEffect(() => {
     if (selectedViewId && views.some((view) => view.id === selectedViewId)) return;
     setSelectedViewId(views[0]?.id ?? null);
   }, [selectedViewId, views]);
+
+  // 深链：从工作台/健康检查定位到指定视图
+  useEffect(() => {
+    if (!initialViewId) return;
+    if (views.some((view) => view.id === initialViewId)) {
+      setSelectedViewId(initialViewId);
+    }
+  }, [initialViewId, views]);
 
   const selectedView = views.find((view) => view.id === selectedViewId) ?? null;
   const viewTable = app.tables.find((table) => table.id === selectedView?.tableId) ?? null;

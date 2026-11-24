@@ -303,14 +303,18 @@ function buildSubformForeignKey(child: SchemaTable, parent: SchemaTable): Schema
 export function FormDesigner({
   draft,
   onChange,
-  onTablesChange
+  onTablesChange,
+  initialFormId
 }: {
   draft: SchemaApp;
   onChange: (forms: SchemaForm[]) => void;
   onTablesChange: (tables: SchemaTable[]) => void;
+  initialFormId?: string | null;
 }) {
   const { message } = AntApp.useApp();
-  const [selectedFormId, setSelectedFormId] = useState<string | null>(draft.forms[0]?.id ?? null);
+  const [selectedFormId, setSelectedFormId] = useState<string | null>(
+    initialFormId ?? draft.forms[0]?.id ?? null
+  );
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [linkageOpen, setLinkageOpen] = useState(false);
@@ -337,6 +341,15 @@ export function FormDesigner({
       setSelectedFieldId(null);
     }
   }, [draft.forms, selectedFormId]);
+
+  // 深链：从工作台/健康检查定位到指定表单
+  useEffect(() => {
+    if (!initialFormId) return;
+    if (draft.forms.some((item) => item.id === initialFormId)) {
+      setSelectedFormId(initialFormId);
+      setSelectedFieldId(null);
+    }
+  }, [initialFormId, draft.forms]);
 
   const availableFields = useMemo(() => {
     if (!form || !table) return [];
