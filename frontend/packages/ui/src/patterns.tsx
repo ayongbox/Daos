@@ -1,5 +1,13 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { Card, Drawer, Select, Typography, type DrawerProps } from 'antd';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode
+} from 'react';
+import { Card, Drawer, Typography, type DrawerProps } from 'antd';
+import { CheckOutlined, DownOutlined } from '@ant-design/icons';
 import { tokens } from './index';
 
 /**
@@ -203,7 +211,14 @@ export function StatusTag({ tone = 'neutral', dot = false, children, style }: St
 
 export interface LabeledSelectOption {
   value: string | number;
+  /** 下拉项主文案（不含计数）。 */
   label: ReactNode;
+  /** 下拉项右侧等宽计数，选中时随文案一起转主色。 */
+  count?: ReactNode;
+  /** 下拉项左侧 20px 圆形头像内容（如负责人首字）。 */
+  avatar?: ReactNode;
+  /** 触发器中显示的值；缺省用 label。 */
+  displayLabel?: ReactNode;
   disabled?: boolean;
 }
 
@@ -221,7 +236,18 @@ export interface LabeledSelectProps {
   style?: CSSProperties;
 }
 
-/** 带 label 的筛选控件：label 次级色 12px、值 500 字重，统一设计稿下拉筛选样式。 */
+/** 同组菜单共享：同一时刻只展开一个，与设计稿 closeMenus 行为一致。 */
+const labeledMenuClosers = new Set<() => void>();
+function closeAllLabeledMenus() {
+  labeledMenuClosers.forEach((close) => close());
+}
+
+/**
+ * 带 label 的筛选控件：复刻 daos-app-center.html 的 .dd-btn / .dd-menu / .dd-item。
+ * 触发器 32px 高、13px 字；label 用高对比次级色，值 500 字重且选中非默认项时转主色；
+ * 下拉项 32px 高，含选中对勾、可选头像、右侧等宽计数。色值全部来自 tokens（内联注入 CSS 变量），
+ * hover 态由 console 的 app.css 用同名变量定义，避免写死色值。
+ */
 export function LabeledSelect({
   label,
   value,
@@ -233,22 +259,214 @@ export function LabeledSelect({
   popupWidth,
   style
 }: LabeledSelectProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const close = () => setOpen(false);
+    labeledMenuClosers.add(close);
+    const onDocClick = (event: globalThis.MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      labeledMenuClosers.delete(close);
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  const selected = options.find((option) => option.value === value);
+  const displayValue = selected ? selected.displayLabel ?? selected.label : null;
+  // 设计稿：值不是首项（默认「全部」）时，触发器值转主色。
+  const first = options[0];
+  const active =
+    value !== undefined && value !== null && first !== undefined && value !== first.value;
+
+  const toggle = (event: ReactMouseEvent) => {
+    event.stopPropagation();
+    const nextOpen = !open;
+    closeAllLabeledMenus();
+    setOpen(nextOpen);
+  };
+
+  const pick = (option: LabeledSelectOption) => {
+    if (option.disabled) return;
+    onChange?.(option.value);
+    closeAllLabeledMenus();
+  };
+
+  const cssVars = {
+    '--dd-t1': tokens.colorTextPrimary,
+    '--dd-t2': tokens.colorTextSecondaryStrong,
+    '--dd-t3': tokens.colorTextTertiaryStrong,
+    '--dd-border': tokens.colorBorder,
+    '--dd-fill': tokens.colorFillTertiary,
+    '--dd-surface': tokens.colorBgContainer,
+    '--dd-primary': tokens.colorPrimary,
+    '--dd-radius-s': `${tokens.radiusSm}px`,
+    '--dd-radius-m': `${tokens.radiusMd}px`,
+    '--dd-shadow': tokens.shadowSecondary,
+    '--dd-mono': tokens.fontFamilyMono
+  } as CSSProperties;
+
   return (
-    <Select
-      value={value}
-      style={{ width, ...style }}
-      onChange={(next) => onChange?.(next)}
-      allowClear={allowClear}
-      placeholder={placeholder}
-      options={options}
-      popupMatchSelectWidth={popupWidth ?? true}
-      labelRender={({ label: current }) => (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ color: tokens.colorTextSecondary, fontSize: tokens.fontSizeSm }}>{label}</span>
-          <span style={{ fontWeight: 500 }}>{current}</span>
+    <div
+      ref={rootRef}
+      className="daos-dd"
+      style={{ position: 'relative', width, ...style, ...cssVars }}
+    >
+      <button
+        type="button"
+        className={`daos-dd-btn${active ? ' act' : ''}${open ? ' open' : ''}`}
+        onClick={toggle}
+        style={{
+          height: 32,
+          width: '100%',
+          border: '1px solid var(--dd-border)',
+          borderRadius: 'var(--dd-radius-s)',
+          padding: '0 10px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: 13,
+          color: 'var(--dd-t1)',
+          background: 'var(--dd-surface)',
+          fontFamily: 'inherit',
+          cursor: 'pointer'
+        }}
+      >
+        <span className="daos-dd-dl" style={{ color: 'var(--dd-t2)', fontSize: 13, flex: 'none' }}>
+          {label}
         </span>
-      )}
-    />
+        <span
+          className="daos-dd-dv"
+          style={{
+            fontWeight: 500,
+            color: active ? 'var(--dd-primary)' : 'var(--dd-t1)',
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {displayValue ?? placeholder}
+        </span>
+        {allowClear && active ? (
+          <span
+            role="button"
+            tabIndex={-1}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (options[0]) onChange?.(options[0].value);
+              closeAllLabeledMenus();
+            }}
+            style={{ color: 'var(--dd-t3)', display: 'inline-flex', marginLeft: 'auto', cursor: 'pointer' }}
+          >
+            ×
+          </span>
+        ) : (
+          <DownOutlined style={{ fontSize: 14, color: 'var(--dd-t3)', flex: 'none' }} />
+        )}
+      </button>
+      {open ? (
+        <div
+          className="daos-dd-menu"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            left: 0,
+            minWidth: popupWidth ?? width,
+            background: 'var(--dd-surface)',
+            border: '1px solid var(--dd-border)',
+            borderRadius: 'var(--dd-radius-m)',
+            boxShadow: 'var(--dd-shadow)',
+            padding: 4,
+            zIndex: 1050
+          }}
+        >
+          {options.map((option) => {
+            const on = option.value === value;
+            return (
+              <button
+                key={String(option.value)}
+                type="button"
+                disabled={option.disabled}
+                className={`daos-dd-item${on ? ' on' : ''}`}
+                onClick={() => pick(option)}
+                style={{
+                  width: '100%',
+                  height: 32,
+                  border: 'none',
+                  borderRadius: 'var(--dd-radius-s)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '0 10px',
+                  fontSize: 13,
+                  color: on ? 'var(--dd-primary)' : 'var(--dd-t1)',
+                  fontWeight: on ? 500 : 400,
+                  background: 'transparent',
+                  fontFamily: 'inherit',
+                  cursor: option.disabled ? 'not-allowed' : 'pointer'
+                }}
+              >
+                <span className="daos-dd-chk" style={{ width: 14, flex: 'none', color: 'var(--dd-primary)' }}>
+                  {on ? <CheckOutlined style={{ fontSize: 14 }} /> : null}
+                </span>
+                {option.avatar ? (
+                  <span
+                    className="daos-dd-oav"
+                    style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: '50%',
+                      background: 'var(--dd-fill)',
+                      border: '1px solid var(--dd-border)',
+                      color: 'var(--dd-t2)',
+                      fontSize: 12,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flex: 'none'
+                    }}
+                  >
+                    {option.avatar}
+                  </span>
+                ) : null}
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {option.label}
+                </span>
+                {option.count != null ? (
+                  <span
+                    className="daos-dd-cnt"
+                    style={{
+                      marginLeft: 'auto',
+                      fontFamily: 'var(--dd-mono)',
+                      fontSize: 12,
+                      color: on ? 'var(--dd-primary)' : 'var(--dd-t3)'
+                    }}
+                  >
+                    {option.count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

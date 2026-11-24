@@ -122,7 +122,7 @@ function matches(
   return hitText && hitStatus && hitOwner;
 }
 
-/** 工具栏负责人选项：只列出实际存在的负责人，并带应用数。 */
+/** 工具栏负责人选项：只列出实际存在的负责人；项带计数与首字头像，触发器显示负责人全名。 */
 function ownerOptions(apps: AppSummary[]) {
   const counts = new Map<string, number>();
   for (const app of apps) {
@@ -130,10 +130,16 @@ function ownerOptions(apps: AppSummary[]) {
     counts.set(app.owner, (counts.get(app.owner) ?? 0) + 1);
   }
   return [
-    { value: 'all', label: `全部负责人 (${apps.length})` },
+    { value: 'all', label: '全部负责人', count: apps.length, displayLabel: '全部' },
     ...[...counts.entries()]
       .sort((left, right) => left[0].localeCompare(right[0], 'zh-Hans-CN'))
-      .map(([owner, count]) => ({ value: owner, label: `${owner} (${count})` }))
+      .map(([owner, count]) => ({
+        value: owner,
+        label: owner,
+        count,
+        avatar: owner.charAt(0),
+        displayLabel: owner
+      }))
   ];
 }
 
@@ -164,9 +170,18 @@ export function AppCenterToolbar({
       <Input
         ref={searchRef}
         allowClear
-        prefix={<SearchOutlined style={{ color: tokens.colorTextTertiary }} />}
+        className="daos-psearch"
+        prefix={<SearchOutlined style={{ color: tokens.colorTextTertiaryStrong, fontSize: 16 }} />}
         placeholder="按名称或 code 搜索"
-        style={{ width: 300 }}
+        style={
+          {
+            width: 300,
+            height: 32,
+            paddingInline: 10,
+            ...({ '--dd-t3': tokens.colorTextTertiaryStrong } as CSSProperties)
+          } as CSSProperties
+        }
+        styles={{ input: { fontSize: 13 } }}
         value={filters.keyword}
         onChange={(event) => filters.setKeyword(event.target.value)}
       />
@@ -178,7 +193,9 @@ export function AppCenterToolbar({
         onChange={(value) => filters.setStatus(value as AppStatusFilter)}
         options={(Object.keys(STATUS_LABELS) as AppStatusFilter[]).map((key) => ({
           value: key,
-          label: `${STATUS_LABELS[key]} (${statusCount(apps, key)})`
+          label: STATUS_LABELS[key],
+          count: statusCount(apps, key),
+          displayLabel: key === 'all' ? '全部' : STATUS_LABELS[key]
         }))}
       />
       <LabeledSelect
@@ -190,9 +207,34 @@ export function AppCenterToolbar({
         options={ownerOptions(apps)}
       />
       {filters.filtering ? (
-        <Button type="text" size="small" icon={<CloseCircleOutlined />} onClick={filters.clear}>
+        <button
+          type="button"
+          className="daos-clearf"
+          onClick={filters.clear}
+          style={
+            {
+              height: 32,
+              padding: '0 8px',
+              borderRadius: tokens.radiusSm,
+              fontSize: 13,
+              color: tokens.colorTextSecondaryStrong,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              border: 'none',
+              background: 'transparent',
+              fontFamily: 'inherit',
+              cursor: 'pointer',
+              ...({
+                '--dd-t1': tokens.colorTextPrimary,
+                '--dd-fill': tokens.colorFillTertiary
+              } as CSSProperties)
+            } as CSSProperties
+          }
+        >
+          <CloseCircleOutlined style={{ fontSize: 14 }} />
           清除筛选
-        </Button>
+        </button>
       ) : null}
       <div style={{ flex: 1 }} />
       {archivedCount > 0 ? (
@@ -205,6 +247,20 @@ export function AppCenterToolbar({
         </Button>
       ) : null}
       <Segmented
+        className="daos-seg"
+        style={
+          {
+            ...({
+              '--dd-border': tokens.colorBorder,
+              '--dd-surface': tokens.colorBgContainer,
+              '--dd-t1': tokens.colorTextPrimary,
+              '--dd-t2': tokens.colorTextSecondaryStrong,
+              '--dd-primary': tokens.colorPrimary,
+              '--dd-primary-bg': tokens.colorPrimaryBg,
+              '--dd-radius-s': `${tokens.radiusSm}px`
+            } as CSSProperties)
+          } as CSSProperties
+        }
         value={filters.group}
         onChange={(value) => filters.setGroup(value as AppGroupMode)}
         options={[

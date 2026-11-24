@@ -25,6 +25,9 @@ export const tokens = {
   colorTextPrimary: '#111827',
   colorTextSecondary: '#6B7280',
   colorTextTertiary: '#9CA3AF',
+  // B1 应用中心设计稿：浅底次要/三级文字的对比度下限档（≥4.5:1），用于筛选控件与输入框占位/图标。
+  colorTextSecondaryStrong: '#4B5563',
+  colorTextTertiaryStrong: '#5A6472',
   colorTextDisabled: '#D1D5DB',
   colorTextInverse: '#FFFFFF',
   colorBorder: '#E5E7EB',

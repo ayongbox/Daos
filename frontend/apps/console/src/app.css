@@ -121,3 +121,73 @@ body {
   outline: 2px solid var(--daos-primary);
   outline-offset: 1px;
 }
+
+/* ── 应用中心工具栏：筛选下拉（LabeledSelect）与搜索框交互态 ── */
+/* 色值由组件内联注入的 --dd-* 变量提供（源自 tokens），此处只定义交互态，不写死色值。 */
+.daos-dd-btn {
+  transition: border-color 0.15s ease-out, background-color 0.15s ease-out;
+}
+.daos-dd-btn:hover {
+  border-color: var(--dd-t3);
+  background-color: var(--dd-fill);
+}
+.daos-dd-item {
+  transition: background-color 0.15s ease-out;
+}
+.daos-dd-item:hover:not(:disabled) {
+  background-color: var(--dd-fill);
+}
+/* 搜索框占位文字用设计稿 t3；聚焦只保留主色描边，去掉 antd 默认外发光。 */
+.daos-psearch input::placeholder {
+  color: var(--dd-t3);
+}
+.daos-psearch.ant-input-affix-wrapper-focused {
+  box-shadow: none;
+}
+
+/* 清除筛选按钮：复刻 .clearf（32px / 13px / t2，hover 填充底+主文字）。 */
+.daos-clearf {
+  transition: background-color 0.15s ease-out, color 0.15s ease-out;
+}
+.daos-clearf:hover {
+  background-color: var(--dd-fill);
+  color: var(--dd-t1);
+}
+
+/* 分组切换：复刻 .seg（32px 容器、选中项主色底+主色文字，去掉 antd 滑动滑块）。 */
+.daos-seg.ant-segmented {
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--dd-border);
+  border-radius: var(--dd-radius-s);
+  background: var(--dd-surface);
+  overflow: hidden;
+}
+.daos-seg.ant-segmented .ant-segmented-group {
+  height: 100%;
+}
+.daos-seg.ant-segmented .ant-segmented-item {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 0;
+}
+.daos-seg.ant-segmented .ant-segmented-item-label {
+  min-height: 32px;
+  line-height: 32px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dd-t2);
+}
+.daos-seg.ant-segmented .ant-segmented-item-selected {
+  background: var(--dd-primary-bg);
+}
+.daos-seg.ant-segmented .ant-segmented-item-selected .ant-segmented-item-label {
+  color: var(--dd-primary);
+  font-weight: 500;
+}
+.daos-seg.ant-segmented .ant-segmented-item:not(.ant-segmented-item-selected):hover .ant-segmented-item-label {
+  color: var(--dd-t1);
+}
+.daos-seg.ant-segmented .ant-segmented-thumb {
+  display: none;
+}
