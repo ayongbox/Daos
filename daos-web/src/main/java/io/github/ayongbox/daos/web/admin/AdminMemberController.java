@@ -56,7 +56,9 @@ public class AdminMemberController {
                 session.tenantId(), operator(session), body.username(), body.displayName(),
                 body.password(), body.deptId());
         return R.ok(MemberView.of(
-                new IdentityAdminQueryService.MemberRow(member, deptName(session, member.deptId()))));
+                new IdentityAdminQueryService.MemberRow(
+                        member, deptName(session, member.deptId()),
+                        identityAdminQueryService.rolesOf(session.tenantId(), member.id()))));
     }
 
     @PutMapping("/{id}")
@@ -69,7 +71,9 @@ public class AdminMemberController {
                 session.tenantId(), operator(session), id, body.displayName(), body.deptId(),
                 parseStatus(body.status()), body.password());
         return R.ok(MemberView.of(
-                new IdentityAdminQueryService.MemberRow(member, deptName(session, member.deptId()))));
+                new IdentityAdminQueryService.MemberRow(
+                        member, deptName(session, member.deptId()),
+                        identityAdminQueryService.rolesOf(session.tenantId(), member.id()))));
     }
 
     private String deptName(Session session, String deptId) {
@@ -113,13 +117,14 @@ public class AdminMemberController {
             String deptId,
             String deptName,
             String status,
+            List<String> roles,
             String createdAt) {
 
         static MemberView of(IdentityAdminQueryService.MemberRow row) {
             OrgMember member = row.member();
             return new MemberView(
                     member.id(), member.username(), member.displayName(), member.deptId(),
-                    row.deptName(), member.status().name(), member.createdAt());
+                    row.deptName(), member.status().name(), row.roles(), member.createdAt());
         }
     }
 }

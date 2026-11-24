@@ -49,6 +49,7 @@ import {
 import { AdminDepartments } from './AdminDepartments';
 import { AdminDictionaries } from './AdminDictionaries';
 import { AdminMembers } from './AdminMembers';
+import { AdminPending } from './AdminPending';
 import {
   AppCenter,
   AppCenterStatus,
@@ -86,6 +87,8 @@ const NAV_ITEMS: AppNavNode[] = [
       { key: 'apps', label: '应用列表' },
       { key: 'home', label: '工作台' },
       { key: 'app-perm', label: '权限与成员' },
+      { key: 'admin-dictionaries', label: '数据字典' },
+      { key: 'webhooks', label: 'Webhook' },
       { key: 'app-setting', label: '应用设置' }
     ]
   },
@@ -125,10 +128,13 @@ const NAV_ITEMS: AppNavNode[] = [
     key: 'platform',
     label: '平台管理',
     children: [
-      { key: 'components', label: '组件预览' },
-      { key: 'admin-members', label: '用户管理' },
-      { key: 'admin-departments', label: '组织管理' },
-      { key: 'admin-dictionaries', label: '字典管理' }
+      { key: 'admin-members', label: '成员管理' },
+      { key: 'admin-departments', label: '部门管理' },
+      { key: 'admin-tenant', label: '租户设置' },
+      { key: 'admin-auth', label: '认证设置' },
+      { key: 'admin-api-keys', label: '开放 API' },
+      { key: 'admin-audit', label: '审计日志' },
+      { key: 'components', label: '组件预览' }
     ]
   }
 ];
@@ -146,9 +152,14 @@ type NavKey =
   | 'runtime'
   | 'release'
   | 'components'
+  | 'webhooks'
   | 'admin-members'
   | 'admin-departments'
-  | 'admin-dictionaries';
+  | 'admin-dictionaries'
+  | 'admin-tenant'
+  | 'admin-auth'
+  | 'admin-api-keys'
+  | 'admin-audit';
 
 /** 需要先选择应用才能进入的导航项。 */
 const APP_SCOPED_KEYS = new Set<NavKey>([
@@ -160,7 +171,9 @@ const APP_SCOPED_KEYS = new Set<NavKey>([
   'view',
   'page',
   'runtime',
-  'release'
+  'release',
+  'webhooks',
+  'admin-dictionaries'
 ]);
 
 const NAV_LABELS: Record<NavKey, string> = {
@@ -176,9 +189,14 @@ const NAV_LABELS: Record<NavKey, string> = {
   runtime: '预览与运行',
   release: '版本与发布',
   components: '组件预览',
-  'admin-members': '用户管理',
-  'admin-departments': '组织管理',
-  'admin-dictionaries': '字典管理'
+  webhooks: 'Webhook',
+  'admin-members': '成员管理',
+  'admin-departments': '部门管理',
+  'admin-dictionaries': '数据字典',
+  'admin-tenant': '租户设置',
+  'admin-auth': '认证设置',
+  'admin-api-keys': '开放 API',
+  'admin-audit': '审计日志'
 };
 
 /** 展示草稿操作按钮（预览迁移/迁移历史/保存草稿/发布）的导航项。 */
@@ -1095,14 +1113,39 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
             <AdminMembers />
           ) : selectedKey === 'admin-departments' ? (
             <AdminDepartments />
-          ) : selectedKey === 'admin-dictionaries' ? (
-            <AdminDictionaries />
+          ) : selectedKey === 'admin-tenant' ? (
+            <AdminPending
+              title="租户设置"
+              description="租户基础信息、配额档位与状态，将在 P6-c 接入。"
+            />
+          ) : selectedKey === 'admin-auth' ? (
+            <AdminPending
+              title="认证设置"
+              description="密码策略、登录方式与会话时长，将在 P6-c 接入。"
+            />
+          ) : selectedKey === 'admin-api-keys' ? (
+            <AdminPending
+              title="开放 API"
+              description="开放 API 密钥的创建、轮换、吊销与限流，将在 P6-b 接入。"
+            />
+          ) : selectedKey === 'admin-audit' ? (
+            <AdminPending
+              title="审计日志"
+              description="审计日志的查询、筛选与导出，将在 P6-b 接入。"
+            />
           ) : selectedKey === 'components' ? (
             <ComponentGallery />
           ) : !draft ? (
             <SkeletonCard rows={4} />
           ) : selectedKey === 'app-perm' ? (
             <AppPermissions appName={draft.displayName} />
+          ) : selectedKey === 'admin-dictionaries' ? (
+            <AdminDictionaries appId={draft.id} />
+          ) : selectedKey === 'webhooks' ? (
+            <AdminPending
+              title="Webhook 管理"
+              description="应用事件订阅、投递记录、失败重试与死信队列，将在 P6-b 接入。"
+            />
           ) : selectedKey === 'app-setting' ? (
             <AppSettings
               app={draft}

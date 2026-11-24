@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   App as AntApp,
   Button,
   Card,
   Form,
   Input,
-  InputNumber,
   Popconfirm,
+  Radio,
   Select,
   Space,
   Switch,
@@ -15,11 +15,11 @@ import {
   Typography
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import { EmptyState, SkeletonCard, requiredRule, tokens, ToolbarRow } from '@daos/ui';
 import {
   api,
   errorText,
-  type AppSummary,
   type DictionaryItemInput,
   type DictionaryView
 } from './api';
@@ -37,11 +37,34 @@ interface ItemRow extends DictionaryItemInput {
 
 type DictSelection = { mode: 'create' } | { mode: 'edit'; code: string } | null;
 
+const ITEM_COLORS = [
+  { value: tokens.colorPrimary, label: '蓝' },
+  { value: tokens.colorSuccess, label: '绿' },
+  { value: tokens.colorWarning, label: '橙' },
+  { value: tokens.colorError, label: '红' },
+  { value: tokens.colorFieldFamilyRelation, label: '紫' },
+  { value: tokens.colorFieldFamilyText, label: '青' },
+  { value: tokens.colorFieldFamilySelect, label: '褐' },
+  { value: tokens.colorTextSecondary, label: '灰' }
+];
+
+function ColorDot({ color }: { color?: string | null }) {
+  return (
+    <span
+      style={{
+        display: 'inline-block',
+        width: 8,
+        height: 8,
+        borderRadius: '50%',
+        background: color ?? tokens.colorBorder
+      }}
+    />
+  );
+}
+
 /** 字典管理：按应用维护数据字典与字典项。 */
-export function AdminDictionaries() {
+export function AdminDictionaries({ appId }: { appId: string }) {
   const { message } = AntApp.useApp();
-  const [apps, setApps] = useState<AppSummary[]>([]);
-  const [appId, setAppId] = useState<string | null>(null);
   const [dictionaries, setDictionaries] = useState<DictionaryView[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,10 +78,6 @@ export function AdminDictionaries() {
     const text = errorText(cause);
     if (text) message.error(text);
   }
-
-  useEffect(() => {
-    api.listApps().then(setApps).catch(showError);
-  }, []);
 
   function openDictionary(dict: DictionaryView) {
     setSelection({ mode: 'edit', code: dict.code });
@@ -103,7 +122,6 @@ export function AdminDictionaries() {
 
   /** 拉取当前应用的字典列表，并尽量保持当前选中。 */
   function refreshDictionaries(keepCode?: string) {
-    if (!appId) return Promise.resolve();
     setLoading(true);
     return api
       .listDictionaries(appId)
@@ -122,12 +140,10 @@ export function AdminDictionaries() {
   }
 
   useEffect(() => {
-    if (!appId) {
-      setDictionaries([]);
-      clearEditor();
-      return;
-    }
+    clearEditor();
     refreshDictionaries();
+    // appId 变化时重新加载当前应用的字典。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appId]);
 
   function patchItem(key: string, patch: Partial<ItemRow>) {
@@ -153,11 +169,33 @@ export function AdminDictionaries() {
   }
 
   function removeItem(key: string) {
-    setItems((previous) => previous.filter((row) => row.key !== key));
+    setItems((previous) =>
+      previous
+        .filter((row) => row.key !== key)
+        .map((row, index) => ({ ...row, sortOrder: index }))
+    );
+  }
+
+  function moveItem(index: number, direction: -1 | 1) {
+    setItems((previous) => {
+      const target = index + direction;
+      if (target < 0 || target >= previous.length) return previous;
+      const next = [...previous];
+      const current = next[index]!;
+      next[index] = next[target]!;
+      next[target] = current;
+      return next.map((row, order) => ({ ...row, sortOrder: order }));
+    });
+  }
+
+  function selectDefault(key: string) {
+    setItems((previous) =>
+      previous.map((row) => ({ ...row, defaultSelected: row.key === key }))
+    );
   }
 
   async function saveDictionary() {
-    if (!appId || !selection) return;
+    if (!selection) return;
     let values: DictionaryFormValues;
     try {
       values = await detailForm.validateFields();
@@ -190,7 +228,6 @@ export function AdminDictionaries() {
   }
 
   async function removeDictionary(code: string) {
-    if (!appId) return;
     try {
       await api.deleteDictionary(appId, code);
       message.success('字典已删除');
@@ -200,21 +237,48 @@ export function AdminDictionaries() {
     }
   }
 
+  function colorOptions(current?: string | null) {
+    const options: { value: string; label: ReactNode }[] = ITEM_COLORS.map((color) => ({
+      value: color.value,
+      label: (
+        <Space size={6}>
+          <ColorDot color={color.value} />
+          <span>{color.label}</span>
+        </Space>
+      )
+    }));
+    if (current && !ITEM_COLORS.some((color) => color.value === current)) {
+      options.push({
+        value: current,
+        label: (
+          <Space size={6}>
+            <ColorDot color={current} />
+            <span>{current}</span>
+          </Space>
+        )
+      });
+    }
+    return options;
+  }
+
   const itemColumns: ColumnsType<ItemRow> = [
     {
-      title: '编码',
-      width: 160,
+      title: '选项色',
+      width: 110,
       render: (_, row) => (
-        <Input
+        <Select
           size="small"
-          value={row.code}
-          placeholder="pending"
-          onChange={(event) => patchItem(row.key, { code: event.target.value })}
+          allowClear
+          style={{ width: '100%' }}
+          placeholder="无"
+          value={row.color ?? undefined}
+          options={colorOptions(row.color)}
+          onChange={(value) => patchItem(row.key, { color: value ?? null })}
         />
       )
     },
     {
-      title: '名称',
+      title: 'label 显示名',
       width: 160,
       render: (_, row) => (
         <Input
@@ -226,28 +290,40 @@ export function AdminDictionaries() {
       )
     },
     {
-      title: '值',
-      width: 140,
+      title: 'code 编码',
+      width: 160,
       render: (_, row) => (
         <Input
           size="small"
-          value={row.value ?? ''}
-          placeholder="可选"
-          onChange={(event) => patchItem(row.key, { value: event.target.value })}
+          value={row.code}
+          placeholder="pending"
+          onChange={(event) => patchItem(row.key, { code: event.target.value })}
         />
       )
     },
     {
       title: '排序',
-      width: 90,
-      render: (_, row) => (
-        <InputNumber
-          size="small"
-          style={{ width: '100%' }}
-          value={row.sortOrder}
-          min={0}
-          onChange={(value) => patchItem(row.key, { sortOrder: value ?? 0 })}
-        />
+      width: 110,
+      render: (_, row, index) => (
+        <Space size={2}>
+          <Button
+            size="small"
+            type="text"
+            icon={<ArrowUpOutlined />}
+            disabled={index === 0}
+            onClick={() => moveItem(index, -1)}
+          />
+          <Typography.Text type="secondary" style={{ minWidth: 18, textAlign: 'center' }}>
+            {index + 1}
+          </Typography.Text>
+          <Button
+            size="small"
+            type="text"
+            icon={<ArrowDownOutlined />}
+            disabled={index === items.length - 1}
+            onClick={() => moveItem(index, 1)}
+          />
+        </Space>
       )
     },
     {
@@ -259,6 +335,16 @@ export function AdminDictionaries() {
           checked={row.enabled}
           onChange={(checked) => patchItem(row.key, { enabled: checked })}
         />
+      )
+    },
+    {
+      title: '默认选中',
+      width: 100,
+      align: 'center',
+      render: (_, row) => (
+        <Radio checked={row.defaultSelected} onChange={() => selectDefault(row.key)}>
+          {row.defaultSelected ? '默认' : null}
+        </Radio>
       )
     },
     {
@@ -279,176 +365,174 @@ export function AdminDictionaries() {
   ];
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Space size={8}>
-        <Typography.Text type="secondary">应用</Typography.Text>
-        <Select
-          showSearch
-          optionFilterProp="label"
-          style={{ width: 240 }}
-          placeholder="选择应用"
-          value={appId ?? undefined}
-          options={apps.map((app) => ({ value: app.id, label: app.displayName }))}
-          onChange={(value) => setAppId(value)}
-        />
-      </Space>
-
-      {!appId ? (
-        <Card>
-          <EmptyState title="请先选择应用" />
-        </Card>
-      ) : (
-        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', minWidth: 0 }}>
-          <Card
-            size="small"
-            style={{ width: 240, flex: '0 0 240px' }}
-            title="字典"
-            extra={
-              <Button size="small" type="text" onClick={openCreate}>
-                新建
-              </Button>
-            }
-            styles={{ body: { padding: dictionaries.length === 0 ? 24 : '4px 8px' } }}
-          >
-            {loading ? (
-              <SkeletonCard rows={3} />
-            ) : dictionaries.length === 0 ? (
-              <EmptyState compact title="暂无字典" />
-            ) : (
-                <Space direction="vertical" size={0} style={{ width: '100%' }}>
-                  {dictionaries.map((dict) => (
-                    <div
-                      key={dict.id}
-                      onClick={() => openDictionary(dict)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '8px 10px',
-                        borderRadius: tokens.radiusSm,
-                        cursor: 'pointer',
-                        background:
-                          selection?.mode === 'edit' && selection.code === dict.code
-                            ? tokens.colorPrimaryBg
-                            : undefined,
-                        color:
-                          selection?.mode === 'edit' && selection.code === dict.code
-                            ? tokens.colorPrimary
-                            : tokens.colorTextPrimary
-                      }}
-                    >
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <Typography.Text
-                          strong
-                          ellipsis
-                          style={{ display: 'block', color: 'inherit' }}
-                        >
-                          {dict.name}
-                        </Typography.Text>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis>
-                          {dict.code}
-                        </Typography.Text>
-                      </div>
-                      {!dict.enabled ? <Tag>停用</Tag> : null}
-                      <Popconfirm
-                        title="删除这个字典？"
-                        okText="删除"
-                        cancelText="取消"
-                        okButtonProps={{ danger: true }}
-                        onConfirm={() => removeDictionary(dict.code)}
-                      >
-                        <Button
-                          className="daos-row-actions"
-                          type="text"
-                          size="small"
-                          danger
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          删除
-                        </Button>
-                      </Popconfirm>
-                    </div>
-                  ))}
-                </Space>
-              )}
-          </Card>
-
-          <Card
-            size="small"
-            style={{ flex: 1, minWidth: 0 }}
-            title={selection ? (selection.mode === 'create' ? '新建字典' : '字典详情') : '字典详情'}
-            extra={
-              selection ? (
-                <Button type="primary" loading={saving} onClick={saveDictionary}>
-                  保存
-                </Button>
-              ) : null
-            }
-          >
-            {!selection ? (
-              <EmptyState title="选择左侧字典或新建字典" />
-            ) : (
-              <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                <Form form={detailForm} layout="vertical">
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                      gap: 12
-                    }}
-                  >
-                    <Form.Item
-                      name="code"
-                      label="编码"
-                      rules={[requiredRule('请输入字典编码')]}
-                    >
-                      <Input
-                        placeholder="order_status"
-                        disabled={selection.mode === 'edit'}
-                      />
-                    </Form.Item>
-                    <Form.Item
-                      name="name"
-                      label="名称"
-                      rules={[requiredRule('请输入字典名称')]}
-                    >
-                      <Input placeholder="订单状态" maxLength={40} />
-                    </Form.Item>
-                  </div>
-                  <Form.Item name="description" label="描述">
-                    <Input.TextArea rows={2} maxLength={200} placeholder="这个字典的用途" />
-                  </Form.Item>
-                  <Form.Item name="enabled" label="启用" valuePropName="checked">
-                    <Switch />
-                  </Form.Item>
-                </Form>
-
-                <div>
-                  <ToolbarRow
-                    style={{ marginBottom: 8 }}
-                    info={<Typography.Text strong>字典项</Typography.Text>}
-                    actions={
-                      <Button size="small" onClick={addItem}>
-                        添加字典项
-                      </Button>
-                    }
-                  />
-                  <Table
-                    rowKey="key"
-                    size="small"
-                    pagination={false}
-                    columns={itemColumns}
-                    dataSource={items}
-                    locale={{
-                      emptyText: <EmptyState compact title="暂无字典项" />
-                    }}
-                  />
+    <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', minWidth: 0 }}>
+      <Card
+        size="small"
+        style={{ width: 260, flex: '0 0 260px' }}
+        title={
+          <Space size={8}>
+            <span>字典</span>
+            <Typography.Text type="secondary" style={{ fontWeight: 400 }}>
+              {dictionaries.length} 个
+            </Typography.Text>
+          </Space>
+        }
+        extra={
+          <Button size="small" type="text" onClick={openCreate}>
+            新建
+          </Button>
+        }
+        styles={{ body: { padding: dictionaries.length === 0 ? 24 : '4px 8px' } }}
+      >
+        {loading ? (
+          <SkeletonCard rows={3} />
+        ) : dictionaries.length === 0 ? (
+          <EmptyState compact title="暂无字典" description="点击「新建」创建第一个字典。" />
+        ) : (
+          <Space direction="vertical" size={0} style={{ width: '100%' }}>
+            {dictionaries.map((dict) => (
+              <div
+                key={dict.id}
+                onClick={() => openDictionary(dict)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  borderRadius: tokens.radiusSm,
+                  cursor: 'pointer',
+                  background:
+                    selection?.mode === 'edit' && selection.code === dict.code
+                      ? tokens.colorPrimaryBg
+                      : undefined,
+                  color:
+                    selection?.mode === 'edit' && selection.code === dict.code
+                      ? tokens.colorPrimary
+                      : tokens.colorTextPrimary
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Typography.Text strong ellipsis style={{ display: 'block', color: 'inherit' }}>
+                    {dict.name}
+                  </Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis>
+                    {dict.items.length} 个选项 · {dict.code}
+                  </Typography.Text>
                 </div>
+                {!dict.enabled ? <Tag>停用</Tag> : null}
+                <Popconfirm
+                  title="删除这个字典？"
+                  okText="删除"
+                  cancelText="取消"
+                  okButtonProps={{ danger: true }}
+                  onConfirm={() => removeDictionary(dict.code)}
+                >
+                  <Button
+                    className="daos-row-actions"
+                    type="text"
+                    size="small"
+                    danger
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    删除
+                  </Button>
+                </Popconfirm>
+              </div>
+            ))}
+          </Space>
+        )}
+      </Card>
+
+      <Card
+        size="small"
+        style={{ flex: 1, minWidth: 0 }}
+        title={selection ? (selection.mode === 'create' ? '新建字典' : '字典详情') : '字典详情'}
+        extra={
+          selection ? (
+            <Button type="primary" loading={saving} onClick={saveDictionary}>
+              保存
+            </Button>
+          ) : null
+        }
+      >
+        {!selection ? (
+          <>
+            <Form form={detailForm} style={{ display: 'none' }} />
+            <EmptyState title="选择左侧字典或新建字典" />
+          </>
+        ) : (
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <div>
+              <Typography.Text strong>
+                {selection.mode === 'edit'
+                  ? dictionaries.find((dict) => dict.code === selection.code)?.name ?? selection.code
+                  : '新建字典'}
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                {treeFlag ? 'tree' : 'select'} / source=DICT / dictCode=
+                {selection.mode === 'edit' ? selection.code : '（保存后生成）'}
+              </Typography.Text>
+            </div>
+
+            <Form form={detailForm} layout="vertical">
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: 12
+                }}
+              >
+                <Form.Item name="code" label="编码" rules={[requiredRule('请输入字典编码')]}>
+                  <Input placeholder="order_status" disabled={selection.mode === 'edit'} />
+                </Form.Item>
+                <Form.Item name="name" label="名称" rules={[requiredRule('请输入字典名称')]}>
+                  <Input placeholder="订单状态" maxLength={40} />
+                </Form.Item>
+              </div>
+              <Form.Item name="description" label="描述">
+                <Input.TextArea rows={2} maxLength={200} placeholder="这个字典的用途" />
+              </Form.Item>
+              <Space size={24}>
+                <Form.Item name="enabled" label="启用" valuePropName="checked" style={{ marginBottom: 0 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="树形字典" style={{ marginBottom: 0 }}>
+                  <Switch checked={treeFlag} onChange={setTreeFlag} />
+                </Form.Item>
               </Space>
-            )}
-          </Card>
-        </div>
-      )}
-    </Space>
+            </Form>
+
+            <div>
+              <ToolbarRow
+                style={{ marginBottom: 8 }}
+                info={
+                  <Space size={8}>
+                    <Typography.Text strong>字典项</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: tokens.fontSizeSm }}>
+                      停用后不再可选，历史数据保留
+                    </Typography.Text>
+                  </Space>
+                }
+                actions={
+                  <Button size="small" onClick={addItem}>
+                    添加选项
+                  </Button>
+                }
+              />
+              <Table
+                rowKey="key"
+                size="small"
+                pagination={false}
+                columns={itemColumns}
+                dataSource={items}
+                locale={{
+                  emptyText: <EmptyState compact title="暂无字典项" />
+                }}
+              />
+            </div>
+          </Space>
+        )}
+      </Card>
+    </div>
   );
 }

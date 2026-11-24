@@ -491,6 +491,7 @@ export interface MemberView {
   deptId: string | null;
   deptName: string | null;
   status: MemberStatus;
+  roles: string[];
   createdAt: string;
 }
 

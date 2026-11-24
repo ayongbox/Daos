@@ -2,6 +2,7 @@ package io.github.ayongbox.daos.runtime.identity;
 
 import io.github.ayongbox.daos.core.metadata.identity.OrgDepartment;
 import io.github.ayongbox.daos.core.metadata.identity.OrgMember;
+import io.github.ayongbox.daos.core.metadata.identity.RoleDefinition;
 import io.github.ayongbox.daos.core.spi.IdentityStore;
 
 import java.util.Comparator;
@@ -42,10 +43,42 @@ public final class IdentityAdminQueryService {
         for (OrgDepartment department : identityStore.findDepartments(tenantId)) {
             departmentNames.put(department.id(), department.name());
         }
+        Map<String, String> roleNames = activeRoleNames(tenantId);
         return identityStore.findMembers(tenantId).stream()
                 .filter(member -> !member.deleted())
                 .sorted(Comparator.comparing(OrgMember::username))
-                .map(member -> new MemberRow(member, departmentNames.get(member.deptId())))
+                .map(member -> new MemberRow(
+                        member, departmentNames.get(member.deptId()),
+                        roleNamesOf(tenantId, member.id(), roleNames)))
+                .toList();
+    }
+
+    /**
+     * 返回成员当前持有的启用角色名称，供创建/更新响应回填。
+     */
+    public List<String> rolesOf(String tenantId, String memberId) {
+        requireText(tenantId, "tenantId");
+        requireText(memberId, "memberId");
+        return roleNamesOf(tenantId, memberId, activeRoleNames(tenantId));
+    }
+
+    private Map<String, String> activeRoleNames(String tenantId) {
+        Map<String, String> names = new HashMap<>();
+        for (RoleDefinition role : identityStore.findRoles(tenantId)) {
+            if (!role.deleted() && role.enabled()) {
+                names.put(role.id(), role.name());
+            }
+        }
+        return names;
+    }
+
+    private List<String> roleNamesOf(
+            String tenantId, String memberId, Map<String, String> activeRoleNames) {
+        return identityStore.findBindings(tenantId, memberId).stream()
+                .filter(binding -> !binding.deleted())
+                .map(binding -> activeRoleNames.get(binding.roleId()))
+                .filter(Objects::nonNull)
+                .distinct()
                 .toList();
     }
 
@@ -56,8 +89,12 @@ public final class IdentityAdminQueryService {
     }
 
     /**
-     * 成员行，携带所属部门名称。
+     * 成员行，携带所属部门名称与启用角色名称。
      */
-    public record MemberRow(OrgMember member, String deptName) {
+    public record MemberRow(OrgMember member, String deptName, List<String> roles) {
+
+        public MemberRow {
+            roles = roles == null ? List.of() : List.copyOf(roles);
+        }
     }
 }
