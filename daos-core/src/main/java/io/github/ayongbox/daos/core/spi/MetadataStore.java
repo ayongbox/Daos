@@ -16,5 +16,8 @@ public interface MetadataStore {
 
     List<SchemaApp> findAllDrafts();
 
+    /** 固定编码占用检查需要同时看到软删除记录，防止有标记的数据被重新创建。 */
+    List<SchemaApp> findAllByCodeIncludingDeleted(String code);
+
     void saveDraft(SchemaApp app);
 }

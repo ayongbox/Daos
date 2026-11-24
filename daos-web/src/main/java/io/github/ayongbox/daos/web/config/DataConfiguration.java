@@ -2,12 +2,17 @@ package io.github.ayongbox.daos.web.config;
 
 import io.github.ayongbox.daos.core.pipeline.ddl.MigrationCompiler;
 import io.github.ayongbox.daos.core.pipeline.dialect.SqlDialect;
+import io.github.ayongbox.daos.core.spi.ApprovalStore;
+import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.MigrationStore;
 import io.github.ayongbox.daos.core.spi.ReleaseTaskStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.app.AppHealthService;
 import io.github.ayongbox.daos.runtime.app.AppService;
+import io.github.ayongbox.daos.runtime.approval.ApprovalRecordWriter;
+import io.github.ayongbox.daos.runtime.approval.ApprovalService;
+import io.github.ayongbox.daos.runtime.approval.ApprovalTaskQueryService;
 import io.github.ayongbox.daos.runtime.audit.AuditLog;
 import io.github.ayongbox.daos.runtime.engine.PublishService;
 import io.github.ayongbox.daos.runtime.engine.ReleaseExecutionService;
@@ -20,6 +25,8 @@ import io.github.ayongbox.daos.runtime.exec.DataAccessFacade;
 import io.github.ayongbox.daos.runtime.exec.DataQueryService;
 import io.github.ayongbox.daos.runtime.exec.DataWriteService;
 import io.github.ayongbox.daos.runtime.form.FormRenderService;
+import io.github.ayongbox.daos.runtime.identity.PermissionContextFactory;
+import io.github.ayongbox.daos.runtime.identity.SessionPermissionService;
 import io.github.ayongbox.daos.runtime.menu.MenuService;
 import io.github.ayongbox.daos.runtime.relation.RelationService;
 import io.github.ayongbox.daos.runtime.subform.SubformService;
@@ -29,8 +36,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-
-import javax.sql.DataSource;
 
 /**
  * 数据访问装配。连接池由 Spring Boot 自动配置提供；方言按数据源类型选择，
@@ -44,11 +49,6 @@ public class DataConfiguration {
         return jdbcUrl.startsWith("jdbc:h2:")
                 ? new H2Dialect()
                 : new PostgresDialect();
-    }
-
-    @Bean
-    public DataAccessFacade dataAccessFacade(DataSource dataSource) {
-        return new DataAccessFacade(dataSource);
     }
 
     @Bean
@@ -99,6 +99,33 @@ public class DataConfiguration {
     @Bean
     public ViewService viewService(SnapshotStore snapshotStore, DataQueryService dataQueryService) {
         return new ViewService(snapshotStore, dataQueryService);
+    }
+
+    @Bean
+    public ApprovalRecordWriter approvalRecordWriter(
+            SnapshotStore snapshotStore, DataAccessFacade dataAccessFacade, SqlDialect sqlDialect) {
+        return new ApprovalRecordWriter(snapshotStore, dataAccessFacade, sqlDialect);
+    }
+
+    @Bean
+    public ApprovalService approvalService(
+            ApprovalStore approvalStore,
+            ApprovalRecordWriter approvalRecordWriter,
+            DataQueryService dataQueryService,
+            SessionPermissionService sessionPermissionService,
+            PermissionContextFactory permissionContextFactory,
+            IdentityStore identityStore,
+            SnapshotStore snapshotStore,
+            AppService appService,
+            DataAccessFacade dataAccessFacade) {
+        return new ApprovalService(approvalStore, approvalRecordWriter, dataQueryService,
+                sessionPermissionService, permissionContextFactory, identityStore, snapshotStore,
+                appService, dataAccessFacade);
+    }
+
+    @Bean
+    public ApprovalTaskQueryService approvalTaskQueryService(ApprovalStore approvalStore) {
+        return new ApprovalTaskQueryService(approvalStore);
     }
 
     @Bean

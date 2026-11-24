@@ -30,6 +30,14 @@ public final class InMemoryMetadataStore implements MetadataStore {
     }
 
     @Override
+    public synchronized List<SchemaApp> findAllByCodeIncludingDeleted(String code) {
+        return drafts.values().stream()
+                .filter(app -> app.code().equals(code))
+                .sorted(Comparator.comparing(SchemaApp::updatedAt).reversed())
+                .toList();
+    }
+
+    @Override
     public synchronized void saveDraft(SchemaApp app) {
         drafts.put(app.id(), app);
     }

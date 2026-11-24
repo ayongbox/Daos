@@ -65,8 +65,17 @@ class AppServiceTest {
                 "tenant-1", "member-1", "alice", "crm", "客户管理", null, null);
 
         assertEquals("crm", app.code());
-        assertEquals(2, app.permissions().size());
+        assertEquals(4, app.permissions().size());
         assertEquals(1, metadataStore.findAllDrafts().size());
+        assertTrue(app.permissions().stream()
+                .anyMatch(permission -> permission.resource().type() == ResourceType.FLOW
+                        && permission.actions().containsAll(List.of(
+                        ActionType.START, ActionType.APPROVE, ActionType.REJECT,
+                        ActionType.WITHDRAW, ActionType.TRANSFER, ActionType.ADD_SIGN, ActionType.VIEW))));
+        assertTrue(app.permissions().stream()
+                .anyMatch(permission -> permission.resource().type() == ResourceType.FILE
+                        && permission.actions().containsAll(List.of(
+                        ActionType.UPLOAD, ActionType.DOWNLOAD, ActionType.DELETE))));
         assertTrue(app.permissions().stream()
                 .anyMatch(permission -> permission.resource().type() == ResourceType.TABLE
                         && permission.actions().containsAll(List.of(

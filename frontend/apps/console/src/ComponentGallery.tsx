@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { App as AntApp, Button, Card, Divider, Input, Space, Tag, Typography } from 'antd';
+import { App as AntApp, Button, Card, Divider, Input, Space, Tag, Timeline, Typography } from 'antd';
 import type { ConditionOperator } from '@daos/metadata';
 import {
   CanvasItemShell,
@@ -256,6 +256,140 @@ export function ComponentGallery() {
                   统一详情抽屉：默认宽度 min(720px, 100vw - 48px)，关闭时销毁内容。
                 </Typography.Text>
               </DetailDrawer>
+            </div>
+          </ComponentEntry>
+        </div>
+      </div>
+
+      <div>
+        <SectionTitle title="P4 运行态视觉原语" description="看板、审批与附件在运行壳内复用统一的卡片、轨迹、版本和局部四态。" />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 }}>
+          <ComponentEntry name="BoardRecordCard" usage="看板卡片">
+            <div style={{ padding: 16, background: tokens.colorBgLayout, overflowX: 'auto' }}>
+              <Card
+                size="small"
+                hoverable
+                tabIndex={0}
+                role="button"
+                style={{ width: 280 }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    message.info('已打开看板记录');
+                  }
+                }}
+                onClick={() => message.info('已打开看板记录')}
+              >
+                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                  <Typography.Text strong>示例记录标题</Typography.Text>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <Typography.Text type="secondary" style={{ flex: '0 0 76px' }}>状态</Typography.Text>
+                    <StatusTag tone="info" dot>处理中</StatusTag>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <Typography.Text type="secondary" style={{ flex: '0 0 76px' }}>负责人</Typography.Text>
+                    <Typography.Text>成员名称</Typography.Text>
+                  </div>
+                  <Button type="link" size="small" style={{ alignSelf: 'flex-start', padding: 0 }}>查看</Button>
+                </Space>
+              </Card>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="ApprovalTimeline" usage="审批轨迹">
+            <div style={{ padding: 20, background: tokens.colorBgContainer }}>
+              <Timeline
+                items={[
+                  {
+                    color: 'blue',
+                    children: (
+                      <Space direction="vertical" size={4}>
+                        <Space size={8}><Typography.Text strong>发起审批</Typography.Text><Tag>发起人</Tag></Space>
+                        <Typography.Text type="secondary">提交记录，指定审批人</Typography.Text>
+                      </Space>
+                    )
+                  },
+                  {
+                    color: 'blue',
+                    children: (
+                      <Space direction="vertical" size={4}>
+                        <Space size={8}><Typography.Text strong>转交</Typography.Text><Tag>处理人</Tag></Space>
+                        <Typography.Text type="secondary">意见与目标成员分行展示</Typography.Text>
+                      </Space>
+                    )
+                  },
+                  {
+                    color: 'green',
+                    children: (
+                      <Space direction="vertical" size={4}>
+                        <Space size={8}><Typography.Text strong>同意</Typography.Text><StatusTag tone="success">完成</StatusTag></Space>
+                        <Typography.Text type="secondary">操作时间使用本地时间格式</Typography.Text>
+                      </Space>
+                    )
+                  }
+                ]}
+              />
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="AttachmentVersionList" usage="当前/历史版本">
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              {[true, false].map((current) => (
+                <div
+                  key={String(current)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    padding: '10px 0',
+                    borderTop: current ? 'none' : `1px solid ${tokens.colorBorder}`
+                  }}
+                >
+                  <Tag color={current ? 'blue' : undefined}>{current ? '当前 v2' : '历史 v1'}</Tag>
+                  <div style={{ flex: '1 1 180px' }}>
+                    <Typography.Text strong style={{ display: 'block' }}>文件名称.pdf</Typography.Text>
+                    <Typography.Text type="secondary" style={{ fontSize: tokens.fontSizeSm }}>
+                      {current ? '256 KB' : '128 KB'} · 上传人 · 上传时间
+                    </Typography.Text>
+                  </div>
+                  <Button size="small">预览</Button>
+                  <Button size="small">下载</Button>
+                </div>
+              ))}
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="AttachmentPreview" usage="PDF / 图片安全预览">
+            <div style={{ padding: 16, background: tokens.colorBgLayout }}>
+              <div
+                role="img"
+                aria-label="附件安全预览区域示例"
+                style={{
+                  minHeight: 180,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'column',
+                  gap: 8,
+                  background: tokens.colorBgContainer,
+                  border: `1px solid ${tokens.colorBorder}`,
+                  borderRadius: tokens.radiusSm
+                }}
+              >
+                <Typography.Title level={5} style={{ margin: 0 }}>PDF / 图片</Typography.Title>
+                <Typography.Text type="secondary">认证 Blob 预览；其他类型仅提供下载</Typography.Text>
+                <Button size="small">下载原文件</Button>
+              </div>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="RuntimePanelStates" usage="审批 / 附件四态">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', background: tokens.colorBgLayout }}>
+              <div style={{ padding: 12 }}><SkeletonCard rows={2} /></div>
+              <EmptyState compact title="暂无审批或附件" description="保留局部操作入口。" />
+              <ErrorState compact description="加载失败，可局部重试。" onRetry={() => message.info('已重试')} />
+              <ForbiddenState compact description="当前成员无权查看此区域。" />
             </div>
           </ComponentEntry>
         </div>

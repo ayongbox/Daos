@@ -118,7 +118,7 @@ class AppApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.code").value("crm"))
                 .andExpect(jsonPath("$.data.status").value("DRAFT"))
-                .andExpect(jsonPath("$.data.permissions.length()").value(2));
+                .andExpect(jsonPath("$.data.permissions.length()").value(4));
     }
 
     @Test

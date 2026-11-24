@@ -8,6 +8,9 @@ import io.github.ayongbox.daos.runtime.auth.AuthenticationException;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.runtime.identity.SessionPermissionService;
 import io.github.ayongbox.daos.runtime.view.ViewService;
+import io.github.ayongbox.daos.runtime.view.ViewService.BoardCardsRequest;
+import io.github.ayongbox.daos.runtime.view.ViewService.BoardGroupPage;
+import io.github.ayongbox.daos.runtime.view.ViewService.RuntimeQuery;
 import io.github.ayongbox.daos.runtime.view.ViewService.ViewAggregatePage;
 import io.github.ayongbox.daos.runtime.view.ViewService.ViewDetail;
 import io.github.ayongbox.daos.runtime.view.ViewService.ViewPage;
@@ -18,6 +21,8 @@ import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -55,9 +60,60 @@ public class ViewController {
     }
 
     @GetMapping("/{viewCode}")
-    public R<ViewDetail> render(@PathVariable String appId, @PathVariable String viewCode) {
+    public R<ViewDetail> render(
+            @PathVariable String appId,
+            @PathVariable String viewCode,
+            HttpServletRequest servletRequest) {
         require(appId, VIEW_PERMISSION);
-        return R.ok(viewService.render(appId, viewCode));
+        return R.ok(viewService.render(
+                appId, viewCode, context(servletRequest, appId)));
+    }
+
+    @PostMapping("/{viewCode}/records/query")
+    public R<ViewPage> queryRecords(
+            @PathVariable String appId,
+            @PathVariable String viewCode,
+            @RequestBody(required = false) RuntimeQuery query,
+            HttpServletRequest servletRequest) {
+        require(appId, READ_PERMISSION);
+        return R.ok(viewService.query(
+                appId, viewCode, query, context(servletRequest, appId)));
+    }
+
+    @PostMapping("/{viewCode}/summary/query")
+    public R<Map<String, Object>> querySummary(
+            @PathVariable String appId,
+            @PathVariable String viewCode,
+            @RequestBody(required = false) RuntimeQuery query,
+            HttpServletRequest servletRequest) {
+        require(appId, READ_PERMISSION);
+        return R.ok(viewService.summary(
+                appId, viewCode, query, context(servletRequest, appId)));
+    }
+
+    @PostMapping("/{viewCode}/board/groups")
+    public R<BoardGroupPage> boardGroups(
+            @PathVariable String appId,
+            @PathVariable String viewCode,
+            @RequestBody(required = false) RuntimeQuery query,
+            HttpServletRequest servletRequest) {
+        require(appId, READ_PERMISSION);
+        return R.ok(viewService.boardGroups(
+                appId, viewCode, query, context(servletRequest, appId)));
+    }
+
+    @PostMapping("/{viewCode}/board/cards")
+    public R<ViewPage> boardCards(
+            @PathVariable String appId,
+            @PathVariable String viewCode,
+            @RequestBody(required = false) BoardCardsRequest request,
+            HttpServletRequest servletRequest) {
+        require(appId, READ_PERMISSION);
+        BoardCardsRequest actual = request == null
+                ? new BoardCardsRequest(null, RuntimeQuery.empty())
+                : request;
+        return R.ok(viewService.boardCards(
+                appId, viewCode, actual.groupValue(), actual.query(), context(servletRequest, appId)));
     }
 
     @GetMapping("/{viewCode}/records")

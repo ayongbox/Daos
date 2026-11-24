@@ -1,5 +1,9 @@
 package io.github.ayongbox.daos.test;
 
+import io.github.ayongbox.daos.core.approval.ApprovalEvent;
+import io.github.ayongbox.daos.core.approval.ApprovalInstance;
+import io.github.ayongbox.daos.core.approval.ApprovalTask;
+import io.github.ayongbox.daos.core.attachment.RecordAttachment;
 import io.github.ayongbox.daos.core.audit.AuditAction;
 import io.github.ayongbox.daos.core.audit.AuditEvent;
 import io.github.ayongbox.daos.core.audit.AuditOutcome;
@@ -7,6 +11,7 @@ import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.core.file.FileObject;
 import io.github.ayongbox.daos.core.ir.MigrationPlan;
 import io.github.ayongbox.daos.core.metadata.app.SchemaApp;
+import io.github.ayongbox.daos.core.metadata.common.FieldLogicalType;
 import io.github.ayongbox.daos.core.metadata.common.MetadataStatus;
 import io.github.ayongbox.daos.core.metadata.common.ResourceType;
 import io.github.ayongbox.daos.core.metadata.identity.Account;
@@ -21,9 +26,13 @@ import io.github.ayongbox.daos.core.migration.MigrationStatus;
 import io.github.ayongbox.daos.core.pipeline.Dialect;
 import io.github.ayongbox.daos.core.release.ReleaseTask;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
+import io.github.ayongbox.daos.core.spi.ApprovalStore;
 import io.github.ayongbox.daos.core.spi.ReleaseTaskStore;
 import io.github.ayongbox.daos.runtime.engine.dialect.H2Dialect;
+import io.github.ayongbox.daos.runtime.exec.DataAccessFacade;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAccountStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcApprovalStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAttachmentStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAuditStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcFileStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcIdentityStore;
@@ -89,6 +98,7 @@ class JdbcStorePersistenceTest {
         assertEquals(List.of("alpha", "beta"),
                 restarted.findAllDrafts().stream().map(SchemaApp::code).toList());
         assertTrue(restarted.findDraft("app-c").isEmpty());
+        assertEquals("app-c", restarted.findAllByCodeIncludingDeleted("gamma").get(0).id());
     }
 
     @Test
@@ -276,6 +286,57 @@ class JdbcStorePersistenceTest {
 
         restarted.delete("f-1");
         assertFalse(restarted.findById("f-1").isPresent());
+    }
+
+    @Test
+    void approvalAggregateSurvivesNewStoreInstance() {
+        DataAccessFacade dataAccess = new DataAccessFacade(jdbc.getDataSource());
+        JdbcApprovalStore store = new JdbcApprovalStore(dataAccess, codec);
+        ApprovalInstance.StartSnapshot start = new ApprovalInstance.StartSnapshot(
+                "snapshot-1", 1, "contracts", "status", FieldLogicalType.SELECT,
+                "reason", FieldLogicalType.TEXT_LONG, Map.of("id", "record-1", "version", 1));
+        ApprovalInstance instance = new ApprovalInstance(
+                "approval-1", TENANT, "app-1", "table-1", "record-1", "采购审批", start,
+                "m1", "task-1", ApprovalInstance.Status.PENDING, 0, TIMESTAMP, TIMESTAMP, null);
+        ApprovalTask task = new ApprovalTask(
+                "task-1", instance.id(), TENANT, "app-1", 1, "m2", ApprovalTask.Status.PENDING,
+                null, "2026-01-02T00:00:00Z", TIMESTAMP, null);
+        ApprovalEvent event = new ApprovalEvent(
+                "event-1", instance.id(), TENANT, "app-1", 1, task.id(),
+                ApprovalEvent.Type.STARTED, "m1", "m2", "发起", TIMESTAMP);
+        store.create(instance, task, event);
+
+        JdbcApprovalStore restarted = new JdbcApprovalStore(dataAccess, codec);
+
+        assertEquals(instance, restarted.findLatestByRecord(
+                TENANT, "app-1", "table-1", "record-1").orElseThrow());
+        assertEquals(List.of(task), restarted.findTasks(TENANT, instance.id()));
+        assertEquals(List.of(event), restarted.findEvents(TENANT, instance.id()));
+        assertTrue(restarted.isParticipant(TENANT, instance.id(), "m2"));
+        assertEquals(1, restarted.queryTasks(new ApprovalStore.TaskQuery(
+                TENANT, "m2", ApprovalStore.TaskBox.TODO, null, null,
+                ApprovalStore.DueFilter.ALL, 1, 20, TIMESTAMP)).total());
+        assertEquals(new ApprovalStore.TaskSummary(1, 0, 0),
+                restarted.summarize(TENANT, "m2", TIMESTAMP));
+    }
+
+    @Test
+    void attachmentVersionsSurviveNewStoreInstanceAndKeepCasProtection() {
+        JdbcAttachmentStore store = new JdbcAttachmentStore(jdbc, codec);
+        RecordAttachment created = RecordAttachment.create(
+                "attachment-1", TENANT, "app-1", "table-1", "record-1", "file-v1");
+        store.insert(created);
+        assertTrue(store.compareAndSet(created.appendVersion("file-v2"), 0));
+
+        JdbcAttachmentStore restarted = new JdbcAttachmentStore(jdbc, codec);
+        RecordAttachment loaded = restarted.findById(TENANT, "app-1", created.id()).orElseThrow();
+
+        assertEquals(2, loaded.currentVersion());
+        assertEquals(List.of("file-v1", "file-v2"), loaded.versions().stream()
+                .map(RecordAttachment.Version::fileId).toList());
+        assertEquals(List.of(loaded), restarted.listByRecord(TENANT, "app-1", "table-1", "record-1"));
+        assertFalse(restarted.compareAndSet(loaded.appendVersion("file-v3"), 0));
+        assertEquals(2, restarted.findById(TENANT, "app-1", created.id()).orElseThrow().currentVersion());
     }
 
     private static SchemaApp app(String id, String code, String displayName) {

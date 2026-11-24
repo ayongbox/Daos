@@ -32,6 +32,7 @@ export interface ApiClient {
   post<T>(path: string, body?: unknown): Promise<T>;
   put<T>(path: string, body?: unknown): Promise<T>;
   delete<T>(path: string): Promise<T>;
+  getBlob(path: string): Promise<Blob>;
 }
 
 export interface ApiClientOptions {
@@ -44,7 +45,7 @@ export function createApiClient(
   getToken: () => string | null,
   options: ApiClientOptions = {}
 ): ApiClient {
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function fetchResponse(path: string, method: string, body?: unknown): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -73,6 +74,11 @@ export function createApiClient(
         message: payload.msg ?? payload.message ?? response.statusText
       });
     }
+    return response;
+  }
+
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const response = await fetchResponse(path, method, body);
     if (response.status === 204) return undefined as T;
 
     const payload = (await response.json()) as T | Envelope<T>;
@@ -89,6 +95,7 @@ export function createApiClient(
     get: (path) => request('GET', path),
     post: (path, body) => request('POST', path, body),
     put: (path, body) => request('PUT', path, body),
-    delete: (path) => request('DELETE', path)
+    delete: (path) => request('DELETE', path),
+    getBlob: async (path) => (await fetchResponse(path, 'GET')).blob()
   };
 }

@@ -2,6 +2,7 @@ package io.github.ayongbox.daos.web.config;
 
 import io.github.ayongbox.daos.core.pipeline.dialect.SqlDialect;
 import io.github.ayongbox.daos.core.spi.AccountStore;
+import io.github.ayongbox.daos.core.spi.ApprovalStore;
 import io.github.ayongbox.daos.core.spi.AuditStore;
 import io.github.ayongbox.daos.core.spi.DictionaryStore;
 import io.github.ayongbox.daos.core.spi.FileStore;
@@ -12,6 +13,8 @@ import io.github.ayongbox.daos.core.spi.ReleaseTaskStore;
 import io.github.ayongbox.daos.core.spi.SessionStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAccountStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcApprovalStore;
+import io.github.ayongbox.daos.runtime.exec.DataAccessFacade;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAuditStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcDictionaryStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcFileStore;
@@ -36,6 +39,11 @@ import javax.sql.DataSource;
  */
 @Configuration
 public class PersistenceConfiguration {
+
+    @Bean
+    public DataAccessFacade dataAccessFacade(DataSource dataSource) {
+        return new DataAccessFacade(dataSource);
+    }
 
     @Bean
     public JdbcTemplate jdbcTemplate(DataSource dataSource) {
@@ -104,5 +112,11 @@ public class PersistenceConfiguration {
     @Bean
     public FileStore fileStore(JdbcTemplate jdbcTemplate, JsonCodec jsonCodec) {
         return new JdbcFileStore(jdbcTemplate, jsonCodec);
+    }
+
+    @Bean
+    @DependsOn("jdbcStoreSchema")
+    public ApprovalStore approvalStore(DataAccessFacade dataAccessFacade, JsonCodec jsonCodec) {
+        return new JdbcApprovalStore(dataAccessFacade, jsonCodec);
     }
 }

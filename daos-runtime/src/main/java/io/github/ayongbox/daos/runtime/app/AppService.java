@@ -47,6 +47,11 @@ public final class AppService {
             ActionType.EXPORT, ActionType.DELETE, ActionType.MANAGE_MEMBER);
     private static final List<ActionType> OWNER_TABLE_ACTIONS = List.of(
             ActionType.READ, ActionType.CREATE, ActionType.UPDATE, ActionType.DELETE);
+    private static final List<ActionType> OWNER_FLOW_ACTIONS = List.of(
+            ActionType.START, ActionType.APPROVE, ActionType.REJECT, ActionType.WITHDRAW,
+            ActionType.TRANSFER, ActionType.ADD_SIGN, ActionType.VIEW);
+    private static final List<ActionType> OWNER_FILE_ACTIONS = List.of(
+            ActionType.UPLOAD, ActionType.DOWNLOAD, ActionType.DELETE);
 
     private final MetadataStore metadataStore;
     private final IdentityStore identityStore;
@@ -340,11 +345,27 @@ public final class AppService {
                 100, true, null, null, false, Map.of(),
                 operator, now, operator, now, false, 1);
 
+        SchemaPermission ownerFlowPermission = new SchemaPermission(
+                Ids.ulid(), appId, "owner_flow", "应用所有者的审批权限", null,
+                new PermissionSubject(SubjectType.ROLE, ownerRole.id(), false),
+                new ResourceRef(ResourceType.FLOW, resolvedCode, null, List.of()),
+                OWNER_FLOW_ACTIONS, EffectType.ALLOW, null, null, null,
+                100, true, null, null, false, Map.of(),
+                operator, now, operator, now, false, 1);
+
+        SchemaPermission ownerFilePermission = new SchemaPermission(
+                Ids.ulid(), appId, "owner_files", "应用所有者的文件权限", null,
+                new PermissionSubject(SubjectType.ROLE, ownerRole.id(), false),
+                new ResourceRef(ResourceType.FILE, resolvedCode, null, List.of()),
+                OWNER_FILE_ACTIONS, EffectType.ALLOW, null, null, null,
+                100, true, null, null, false, Map.of(),
+                operator, now, operator, now, false, 1);
+
         SchemaApp app = new SchemaApp(
                 appId, resolvedCode, displayName, description,
                 icon == null || icon.isBlank() ? null : icon.trim(), MetadataStatus.DRAFT,
                 List.of(), List.of(), List.of(), List.of(),
-                List.of(ownerPermission, ownerTablePermission), Map.of(),
+                List.of(ownerPermission, ownerTablePermission, ownerFlowPermission, ownerFilePermission), Map.of(),
                 operator, now, operator, now, false, 1, operator, null);
         metadataStore.saveDraft(app);
         return app;

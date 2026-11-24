@@ -39,6 +39,13 @@ public final class JdbcMetadataStore implements MetadataStore {
     }
 
     @Override
+    public List<SchemaApp> findAllByCodeIncludingDeleted(String code) {
+        return payloads("SELECT payload FROM daos_app WHERE code = ? ORDER BY updated_at DESC", code).stream()
+                .map(payload -> codec.read(payload, SchemaApp.class))
+                .toList();
+    }
+
+    @Override
     public void saveDraft(SchemaApp app) {
         String payload = codec.write(app);
         String updatedAt = app.updatedAt() == null ? "" : app.updatedAt();

@@ -328,6 +328,12 @@ export interface ViewSummary {
   viewType: string;
 }
 
+export interface ViewOptionSpec {
+  code: string;
+  label: string;
+  color?: string | null;
+}
+
 export interface ViewColumnSpec {
   fieldId: string;
   fieldCode: string;
@@ -335,6 +341,12 @@ export interface ViewColumnSpec {
   visible: boolean;
   width?: number | null;
   sortOrder: number;
+  logicalType: FieldLogicalType;
+  filterable: boolean;
+  sortable: boolean;
+  searchable: boolean;
+  readable: boolean;
+  options: ViewOptionSpec[];
 }
 
 export interface ViewFilterSpec {
@@ -391,6 +403,61 @@ export interface ViewAggregatePage {
   current: number;
   size: number;
   rows: Record<string, unknown>[];
+}
+
+export type RuntimeFilterOperator =
+  | 'eq'
+  | 'ne'
+  | 'contains'
+  | 'not_contains'
+  | 'starts_with'
+  | 'ends_with'
+  | 'empty'
+  | 'not_empty'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'between'
+  | 'in'
+  | 'not_in';
+
+export interface RuntimeFilter {
+  fieldCode: string;
+  operator: RuntimeFilterOperator;
+  value?: unknown;
+}
+
+export interface RuntimeSort {
+  fieldCode: string;
+  direction: 'ASC' | 'DESC';
+}
+
+export interface RuntimeQuery {
+  keyword?: string | null;
+  filters: RuntimeFilter[];
+  sorts: RuntimeSort[];
+  current: number;
+  size: number;
+}
+
+export interface BoardGroup {
+  value: unknown;
+  displayValue: string;
+  recordCount: number;
+  aggregations: Record<string, unknown>;
+}
+
+export interface BoardGroupPage {
+  total: number;
+  current: number;
+  size: number;
+  groups: BoardGroup[];
+}
+
+export interface BoardCardsRequest {
+  groupValue: unknown;
+  query: RuntimeQuery;
 }
 
 export interface MenuSummary {
@@ -479,6 +546,146 @@ export interface DictionarySaveBody {
 export interface FileDownloadLink {
   url: string;
   expiresAt: string;
+}
+
+export type ApprovalInstanceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+export type ApprovalTaskStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'TRANSFERRED'
+  | 'ADD_SIGNED'
+  | 'CANCELLED';
+export type ApprovalEventType =
+  | 'STARTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'TRANSFERRED'
+  | 'ADD_SIGNED'
+  | 'WITHDRAWN';
+
+export interface ApprovalInstance {
+  id: string;
+  appId: string;
+  tableId: string;
+  recordId: string;
+  title: string;
+  initiatorId: string;
+  currentTaskId: string | null;
+  status: ApprovalInstanceStatus;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface ApprovalTask {
+  id: string;
+  instanceId: string;
+  appId: string;
+  sequence: number;
+  assigneeId: string;
+  status: ApprovalTaskStatus;
+  actualOperatorId: string | null;
+  dueAt: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface ApprovalEvent {
+  id: string;
+  sequence: number;
+  taskId: string;
+  type: ApprovalEventType;
+  operatorId: string;
+  targetMemberId: string | null;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface ApprovalCapabilities {
+  approve: boolean;
+  reject: boolean;
+  transfer: boolean;
+  addSign: boolean;
+  withdraw: boolean;
+}
+
+export interface ApprovalDetail {
+  instance: ApprovalInstance;
+  currentTask: ApprovalTask | null;
+  events: ApprovalEvent[];
+  recordVersion: number;
+  capabilities: ApprovalCapabilities;
+}
+
+export interface StartApprovalPayload {
+  tableId: string;
+  recordId: string;
+  title?: string;
+  assigneeId: string;
+  dueAt?: string | null;
+  expectedRecordVersion: number;
+}
+
+export interface ApprovalActionPayload {
+  expectedInstanceVersion: number;
+  expectedRecordVersion?: number | null;
+  comment?: string;
+  reason?: string;
+  targetMemberId?: string;
+  dueAt?: string | null;
+}
+
+export type ApprovalAction = 'approve' | 'reject' | 'transfer' | 'add-sign' | 'withdraw';
+export type ApprovalTaskBox = 'TODO' | 'DONE';
+export type ApprovalDueFilter = 'ALL' | 'OVERDUE' | 'DUE_TODAY' | 'NO_DUE';
+
+export interface ApprovalTaskEntry {
+  task: ApprovalTask;
+  instance: ApprovalInstance;
+}
+
+export interface ApprovalTaskPage {
+  total: number;
+  current: number;
+  size: number;
+  records: ApprovalTaskEntry[];
+}
+
+export interface ApprovalTaskSummary {
+  todoCount: number;
+  doneCount: number;
+  overdueCount: number;
+}
+
+export interface ApprovalTaskQuery {
+  box?: ApprovalTaskBox;
+  appId?: string;
+  status?: ApprovalInstanceStatus;
+  due?: ApprovalDueFilter;
+  current?: number;
+  size?: number;
+}
+
+export interface RecordAttachmentVersion {
+  version: number;
+  fileId: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+  sha256: string;
+  uploader: string;
+  createdAt: string;
+}
+
+export interface RecordAttachment {
+  id: string;
+  tableId: string;
+  recordId: string;
+  currentVersion: number;
+  aggregateVersion: number;
+  versions: RecordAttachmentVersion[];
 }
 
 export const api = {
@@ -596,6 +803,73 @@ export const api = {
   },
   signedFileUrl: (appId: string, fileId: string) =>
     client.post<FileDownloadLink>(`/api/apps/${appId}/files/${fileId}/signed-url`),
+  startApproval: (appId: string, body: StartApprovalPayload) =>
+    client.post<ApprovalDetail>(`/api/apps/${appId}/approval-instances`, body),
+  approvalInstance: (appId: string, instanceId: string) =>
+    client.get<ApprovalDetail>(
+      `/api/apps/${appId}/approval-instances/${encodeURIComponent(instanceId)}`
+    ),
+  approvalByRecord: (appId: string, tableId: string, recordId: string) =>
+    client.get<ApprovalDetail | null>(
+      `/api/apps/${appId}/approval-instances/by-record?tableId=${encodeURIComponent(tableId)}&recordId=${encodeURIComponent(recordId)}`
+    ),
+  actOnApproval: (
+    appId: string,
+    instanceId: string,
+    action: ApprovalAction,
+    body: ApprovalActionPayload
+  ) =>
+    client.post<ApprovalDetail>(
+      `/api/apps/${appId}/approval-instances/${encodeURIComponent(instanceId)}/${action}`,
+      body
+    ),
+  myApprovalTasks: (query: ApprovalTaskQuery = {}) => {
+    const params = new URLSearchParams({
+      box: query.box ?? 'TODO',
+      due: query.due ?? 'ALL',
+      current: String(query.current ?? 1),
+      size: String(query.size ?? 20)
+    });
+    if (query.appId) params.set('appId', query.appId);
+    if (query.status) params.set('status', query.status);
+    return client.get<ApprovalTaskPage>(`/api/my/approval-tasks?${params.toString()}`);
+  },
+  myApprovalTaskSummary: () =>
+    client.get<ApprovalTaskSummary>('/api/my/approval-tasks/summary'),
+  recordAttachments: (appId: string, tableId: string, recordId: string) =>
+    client.get<RecordAttachment[]>(
+      `/api/apps/${appId}/records/${encodeURIComponent(tableId)}/${encodeURIComponent(recordId)}/attachments`
+    ),
+  uploadRecordAttachment: (appId: string, tableId: string, recordId: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return client.post<RecordAttachment>(
+      `/api/apps/${appId}/records/${encodeURIComponent(tableId)}/${encodeURIComponent(recordId)}/attachments`,
+      body
+    );
+  },
+  addRecordAttachmentVersion: (
+    appId: string,
+    attachmentId: string,
+    expectedCurrentVersion: number,
+    file: File
+  ) => {
+    const body = new FormData();
+    body.append('file', file);
+    return client.post<RecordAttachment>(
+      `/api/apps/${appId}/attachments/${encodeURIComponent(attachmentId)}/versions?expectedCurrentVersion=${expectedCurrentVersion}`,
+      body
+    );
+  },
+  recordAttachmentContent: (
+    appId: string,
+    attachmentId: string,
+    version: number,
+    disposition: 'preview' | 'download'
+  ) =>
+    client.getBlob(
+      `/api/apps/${appId}/attachments/${encodeURIComponent(attachmentId)}/content?version=${version}&disposition=${disposition}`
+    ),
   views: (appId: string) => client.get<ViewSummary[]>(`/api/apps/${appId}/views`),
   view: (appId: string, viewCode: string) =>
     client.get<ViewDetail>(`/api/apps/${appId}/views/${encodeURIComponent(viewCode)}`),
@@ -610,6 +884,26 @@ export const api = {
   viewSummary: (appId: string, viewCode: string) =>
     client.get<Record<string, unknown>>(
       `/api/apps/${appId}/views/${encodeURIComponent(viewCode)}/summary`
+    ),
+  queryViewRecords: (appId: string, viewCode: string, query: RuntimeQuery) =>
+    client.post<ViewPage>(
+      `/api/apps/${appId}/views/${encodeURIComponent(viewCode)}/records/query`,
+      query
+    ),
+  queryViewSummary: (appId: string, viewCode: string, query: RuntimeQuery) =>
+    client.post<Record<string, unknown>>(
+      `/api/apps/${appId}/views/${encodeURIComponent(viewCode)}/summary/query`,
+      query
+    ),
+  viewBoardGroups: (appId: string, viewCode: string, query: RuntimeQuery) =>
+    client.post<BoardGroupPage>(
+      `/api/apps/${appId}/views/${encodeURIComponent(viewCode)}/board/groups`,
+      query
+    ),
+  viewBoardCards: (appId: string, viewCode: string, body: BoardCardsRequest) =>
+    client.post<ViewPage>(
+      `/api/apps/${appId}/views/${encodeURIComponent(viewCode)}/board/cards`,
+      body
     ),
   menus: (appId: string) => client.get<MenuSummary[]>(`/api/apps/${appId}/menus`),
   listDepartments: () => client.get<DepartmentView[]>('/api/admin/departments'),

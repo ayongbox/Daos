@@ -328,6 +328,22 @@ public final class DataQueryService {
         return List.of(text);
     }
 
+    /**
+     * 当前主体在目标表上的隐藏字段。动态视图在编译用户条件前使用该集合拒绝
+     * 隐藏字段，避免通过筛选、排序或分组间接探测无权限数据。
+     */
+    public Set<String> hiddenFieldIds(String appId, String tableId, PermissionContext permissions) {
+        Objects.requireNonNull(appId, "appId");
+        Objects.requireNonNull(tableId, "tableId");
+        Objects.requireNonNull(permissions, "permissions");
+        SchemaSnapshot snapshot = snapshotStore.findActive(appId)
+                .orElseThrow(() -> new IllegalStateException("应用没有生效版本: " + appId));
+        NormalizedSchema schema = schemaOf(snapshot);
+        IrTable table = schema.requireTable(tableId);
+        return Set.copyOf(permissionRewriter.effectiveFieldMask(schema, table, permissions, Instant.now())
+                .hiddenFieldIds());
+    }
+
     private NormalizedSchema schemaOf(SchemaSnapshot snapshot) {
         CachedSchema cached = schemaCache.get(snapshot.appId());
         if (cached != null && cached.snapshotId().equals(snapshot.snapshotId())) {

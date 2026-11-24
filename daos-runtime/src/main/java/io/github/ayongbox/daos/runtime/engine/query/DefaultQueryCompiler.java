@@ -173,6 +173,10 @@ public final class DefaultQueryCompiler implements QueryCompiler {
     private List<QueryPlan.OrderItem> orderBy(IrTable table, List<QueryRequest.SortSpec> sorts) {
         List<QueryPlan.OrderItem> items = new ArrayList<>(sorts.size());
         for (QueryRequest.SortSpec sort : sorts) {
+            if (ID_COLUMN.equals(sort.fieldCode())) {
+                items.add(new QueryPlan.OrderItem(ID_COLUMN, sort.direction() == SortDirection.ASC));
+                continue;
+            }
             IrColumn column = requireColumn(table, sort.fieldCode());
             if (!column.sortable()) {
                 throw new QueryCompileException(

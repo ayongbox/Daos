@@ -57,6 +57,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ViewServiceTest {
@@ -66,6 +67,7 @@ class ViewServiceTest {
     private static final String TIMESTAMP = "2026-01-01T00:00:00Z";
 
     private SnapshotStore snapshotStore;
+    private DataAccessFacade dataAccess;
     private ViewService viewService;
     private MenuService menuService;
 
@@ -73,7 +75,7 @@ class ViewServiceTest {
     void setUp() {
         JdbcDataSource dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:mem:daos_view;DB_CLOSE_DELAY=-1");
-        DataAccessFacade dataAccess = new DataAccessFacade(dataSource);
+        dataAccess = new DataAccessFacade(dataSource);
         dataAccess.update(SqlStatement.of("DROP TABLE IF EXISTS \"app_demo_users\""));
         dataAccess.update(SqlStatement.of(
                 "CREATE TABLE \"app_demo_users\" (\"id\" varchar(26) PRIMARY KEY, "
@@ -126,6 +128,89 @@ class ViewServiceTest {
         assertEquals(2, page.records().size());
         assertEquals("gamma", page.records().get(0).get("name"));
         assertEquals("beta", page.records().get(1).get("name"));
+    }
+
+    @Test
+    void queriesDynamicKeywordAndOverridesSavedSort() {
+        ViewService.ViewPage searched = viewService.query(
+                APP_ID, "users_by_city",
+                new ViewService.RuntimeQuery("beta", List.of(), List.of(), 1, 10), context());
+        assertEquals(1, searched.total());
+        assertEquals("beta", searched.records().get(0).get("name"));
+
+        ViewService.ViewPage sorted = viewService.query(
+                APP_ID, "users_by_city",
+                new ViewService.RuntimeQuery(null, List.of(),
+                        List.of(new ViewService.RuntimeSort("name", SortDirection.ASC)), 1, 10), context());
+        assertEquals("beta", sorted.records().get(0).get("name"));
+    }
+
+    @Test
+    void appliesDynamicFilterOnlyToDeclaredReadableFields() {
+        ViewService.ViewPage filtered = viewService.query(
+                APP_ID, "users_by_city",
+                new ViewService.RuntimeQuery(null,
+                        List.of(new ViewService.RuntimeFilter("name", ConditionOperator.STARTS_WITH, "g")),
+                        List.of(new ViewService.RuntimeSort("name", SortDirection.ASC)), 1, 10),
+                context());
+        assertEquals(1, filtered.total());
+        assertEquals("gamma", filtered.records().get(0).get("name"));
+
+        assertThrows(IllegalArgumentException.class, () -> viewService.query(
+                APP_ID, "users_by_city",
+                new ViewService.RuntimeQuery(null,
+                        List.of(new ViewService.RuntimeFilter("amount", ConditionOperator.GT, 1)),
+                        List.of(), 1, 10), context()));
+        assertThrows(IllegalArgumentException.class, () -> viewService.query(
+                APP_ID, "users_by_city",
+                new ViewService.RuntimeQuery(null,
+                        List.of(new ViewService.RuntimeFilter("name", ConditionOperator.GT, "a")),
+                        List.of(), 1, 10), context()));
+    }
+
+    @Test
+    void pagesRealBoardGroupsAndCardsWithDynamicConditions() {
+        ViewService.BoardGroupPage groups = viewService.boardGroups(
+                APP_ID, "users_amount_by_city",
+                new ViewService.RuntimeQuery(null,
+                        List.of(new ViewService.RuntimeFilter("amount", ConditionOperator.GT, 5)),
+                        List.of(), 1, 10), context());
+        assertEquals(1, groups.total());
+        assertEquals("北京", groups.groups().get(0).value());
+        assertEquals(2, groups.groups().get(0).recordCount());
+
+        ViewService.ViewPage cards = viewService.boardCards(
+                APP_ID, "users_amount_by_city", "北京",
+                new ViewService.RuntimeQuery(null, List.of(),
+                        List.of(new ViewService.RuntimeSort("amount", SortDirection.DESC)), 1, 1),
+                context());
+        assertEquals(2, cards.total());
+        assertEquals(1, cards.records().size());
+        assertEquals("gamma", cards.records().get(0).get("name"));
+    }
+
+    @Test
+    void queriesNullBoardGroupWithExplicitNullCondition() {
+        dataAccess.update(SqlStatement.of(
+                "INSERT INTO \"app_demo_users\" (\"id\", \"tenant_id\", \"deleted\", \"name\", \"amount\") "
+                        + "VALUES ('4', 't1', false, 'unset', 1)"));
+        ViewService.ViewPage cards = viewService.boardCards(
+                APP_ID, "users_amount_by_city", null,
+                new ViewService.RuntimeQuery(null, List.of(), List.of(), 1, 10), context());
+        assertEquals(1, cards.total());
+        assertEquals("unset", cards.records().get(0).get("name"));
+    }
+
+    @Test
+    void exposesRuntimeFieldCapabilities() {
+        ViewService.ViewColumnSpec name = viewService.render(APP_ID, "users_by_city", context())
+                .columns().stream().filter(column -> column.fieldCode().equals("name"))
+                .findFirst().orElseThrow();
+        assertEquals("text_short", name.logicalType());
+        assertTrue(name.filterable());
+        assertTrue(name.sortable());
+        assertTrue(name.searchable());
+        assertTrue(name.readable());
     }
 
     @Test
@@ -321,7 +406,7 @@ class ViewServiceTest {
                 id, APP_ID, "t1", code, code, null,
                 FieldLogicalType.TEXT_SHORT,
                 new FieldConfig.TextShortConfig(255, 0, null, null, false),
-                new FieldConstraints(false, false, false, false, true, true,
+                new FieldConstraints(false, false, false, true, true, true,
                         false, false, true, null, null, false, null),
                 FieldUiHint.empty(),
                 MetadataStatus.PUBLISHED, false, false, 0, null, Map.of(),

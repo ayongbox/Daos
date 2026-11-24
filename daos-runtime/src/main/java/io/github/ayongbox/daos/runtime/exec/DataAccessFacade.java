@@ -3,6 +3,7 @@ package io.github.ayongbox.daos.runtime.exec;
 import io.github.ayongbox.daos.core.ir.SqlStatement;
 
 import javax.sql.DataSource;
+import java.sql.Clob;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -172,10 +173,17 @@ public final class DataAccessFacade {
         while (resultSet.next()) {
             Map<String, Object> row = new LinkedHashMap<>(columnCount);
             for (int index = 1; index <= columnCount; index++) {
-                row.put(meta.getColumnLabel(index), resultSet.getObject(index));
+                row.put(meta.getColumnLabel(index), detachedValue(resultSet.getObject(index)));
             }
             rows.add(row);
         }
         return rows;
+    }
+
+    private Object detachedValue(Object value) throws SQLException {
+        if (value instanceof Clob clob) {
+            return clob.getSubString(1, Math.toIntExact(clob.length()));
+        }
+        return value;
     }
 }

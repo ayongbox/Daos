@@ -41,6 +41,7 @@ import {
   api,
   errorText,
   type AppSummary,
+  type ApprovalTaskEntry,
   type FieldTypeTemplate,
   type ReleaseRepairRoute
 } from './api';
@@ -56,7 +57,7 @@ import {
 } from './AppCenter';
 import { AppCreateWizard, type CreateSource } from './AppCreateWizard';
 import { AppPermissions } from './AppPermissions';
-import { AppRuntime } from './AppRuntime';
+import { AppRuntime, type RuntimeRecordDeepLink } from './AppRuntime';
 import { AppSettings } from './AppSettings';
 import { AppWorkbench } from './AppWorkbench';
 import { CommandPalette } from './CommandPalette';
@@ -65,6 +66,7 @@ import { FormDesigner } from './FormDesigner';
 import { PageDesigner } from './PageDesigner';
 import { ReleasePanel, type ReleasePanelTab } from './ReleasePanel';
 import { ViewDesigner } from './ViewDesigner';
+import { TaskCenterPage } from './runtime/tasks/TaskCenterPage';
 import { scaffoldTablePage } from './pageScaffold';
 import { removeRecentApp, touchRecentApp } from './recentApps';
 import { newField, newId, newTable, now } from './schemaFactory';
@@ -84,6 +86,11 @@ const NAV_ITEMS: AppNavNode[] = [
       { key: 'app-perm', label: '权限与成员' },
       { key: 'app-setting', label: '应用设置' }
     ]
+  },
+  {
+    key: 'collaboration',
+    label: '协作',
+    children: [{ key: 'tasks', label: '我的任务' }]
   },
   {
     key: 'data',
@@ -126,6 +133,7 @@ const NAV_ITEMS: AppNavNode[] = [
 
 type NavKey =
   | 'apps'
+  | 'tasks'
   | 'home'
   | 'app-perm'
   | 'app-setting'
@@ -155,6 +163,7 @@ const APP_SCOPED_KEYS = new Set<NavKey>([
 
 const NAV_LABELS: Record<NavKey, string> = {
   apps: '应用列表',
+  tasks: '我的任务',
   home: '工作台',
   'app-perm': '权限与成员',
   'app-setting': '应用设置',
@@ -248,6 +257,8 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
   const [appId, setAppId] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<NavKey>('apps');
   const [runtimeMenuId, setRuntimeMenuId] = useState<string | null>(null);
+  const [runtimeDeepLink, setRuntimeDeepLink] = useState<RuntimeRecordDeepLink | null>(null);
+  const runtimeDeepLinkSequence = useRef(0);
   const [runtimeInitialMode, setRuntimeInitialMode] = useState<'runtime' | 'preview'>('runtime');
   const [draft, setDraft] = useState<SchemaApp | null>(null);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
@@ -360,6 +371,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     if (nextAppId === null) refreshApps();
     if (nextAppId !== null) touchRecentApp(nextAppId);
     setRuntimeMenuId(null);
+    setRuntimeDeepLink(null);
     setSelectedKey(nextAppId === null ? 'apps' : 'home');
     setAppId(nextAppId);
   }
@@ -369,11 +381,35 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     if (dirty && targetAppId !== appId && !window.confirm('当前草稿未保存，确认离开？')) return;
     touchRecentApp(targetAppId);
     setRuntimeMenuId(null);
+    setRuntimeDeepLink(null);
     setRuntimeInitialMode(target === 'preview' ? 'preview' : 'runtime');
     setAppId(targetAppId);
     setSelectedKey(
       target === 'design' ? 'home' : target === 'settings' ? 'app-setting' : 'runtime'
     );
+  }
+
+  async function openApprovalTask(entry: ApprovalTaskEntry) {
+    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
+    const detail = await api.approvalInstance(entry.instance.appId, entry.instance.id);
+    if (
+      detail.instance.tableId !== entry.instance.tableId ||
+      detail.instance.recordId !== entry.instance.recordId
+    ) {
+      throw new Error('任务关联的审批记录已变化，请刷新任务列表');
+    }
+    touchRecentApp(entry.instance.appId);
+    runtimeDeepLinkSequence.current += 1;
+    setRuntimeMenuId(null);
+    setRuntimeInitialMode('runtime');
+    setRuntimeDeepLink({
+      key: runtimeDeepLinkSequence.current,
+      tableId: detail.instance.tableId,
+      recordId: detail.instance.recordId,
+      approvalInstanceId: detail.instance.id
+    });
+    setAppId(entry.instance.appId);
+    setSelectedKey('runtime');
   }
 
   function openNewField() {
@@ -1005,6 +1041,8 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                 onRestore={restoreApp}
               />
             </div>
+          ) : selectedKey === 'tasks' ? (
+            <TaskCenterPage apps={apps} onOpenTask={openApprovalTask} />
           ) : selectedKey === 'admin-members' ? (
             <AdminMembers />
           ) : selectedKey === 'admin-departments' ? (
@@ -1058,6 +1096,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                   onOpenCapability={(next) => setSelectedKey(next)}
                   onOpenPage={(menuId) => {
                     setRuntimeMenuId(menuId);
+                    setRuntimeDeepLink(null);
                     setSelectedKey('runtime');
                   }}
                   onOpenTable={(tableId) => {
@@ -1099,6 +1138,7 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
                   appId={appId!}
                   draft={draft}
                   initialMenuId={runtimeMenuId}
+                  initialRecord={runtimeDeepLink}
                   initialMode={runtimeInitialMode}
                   archived={Boolean(summary?.archived)}
                 />

@@ -11,6 +11,9 @@ baseon:
     user-context:
       # Daos 直连部署，禁止用可伪造的请求头注入登录态；身份只来自会话拦截器
       enabled: false
+    request-log:
+      # ContentCachingResponseWrapper 会在异步流写出前复制空响应；附件内容保持原生流式响应
+      additional-exclude-paths: /api/apps/*/attachments/*/content
 
 daos:
   auth:
@@ -25,3 +28,9 @@ daos:
     signed-url-ttl: 5m
     # 生产与多实例必须显式配置；留空则启动时生成临时密钥
     download-secret: ${DAOS_FILE_DOWNLOAD_SECRET:}
+  p4-demo:
+    # 仅 dev Profile 可装配；三项配置用于真实验收，默认不生成任何示例数据
+    enabled: ${DAOS_P4_DEMO_ENABLED:false}
+    tenant-id: ${DAOS_P4_DEMO_TENANT:}
+    member-id: ${DAOS_P4_DEMO_MEMBER:}
+    publish-timeout: ${DAOS_P4_DEMO_PUBLISH_TIMEOUT:30s}

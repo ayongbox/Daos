@@ -8,6 +8,8 @@ import io.github.ayongbox.daos.runtime.engine.ReleaseStateException;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.runtime.app.AppArchivedException;
 import io.github.ayongbox.daos.runtime.app.AppNotPublishedException;
+import io.github.ayongbox.daos.runtime.approval.ApprovalConflictException;
+import io.github.ayongbox.daos.runtime.approval.ApprovalNotFoundException;
 import io.github.ayongbox.daos.runtime.permission.PermissionRewriteException;
 
 import org.springframework.core.Ordered;
@@ -50,6 +52,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AppNotPublishedException.class)
     public ResponseEntity<R<Void>> handleNotPublished(AppNotPublishedException error) {
         return fail(404, CommonErrorCode.NOT_FOUND, error.getMessage());
+    }
+
+    @ExceptionHandler(ApprovalNotFoundException.class)
+    public ResponseEntity<R<Void>> handleApprovalNotFound(ApprovalNotFoundException error) {
+        return fail(404, CommonErrorCode.NOT_FOUND, error.getMessage());
+    }
+
+    @ExceptionHandler(ApprovalConflictException.class)
+    public ResponseEntity<R<Void>> handleApprovalConflict(ApprovalConflictException error) {
+        return fail(409, CommonErrorCode.DUPLICATE_REQUEST, error.getMessage());
     }
 
     @ExceptionHandler(ReleaseStateException.class)
