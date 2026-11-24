@@ -13,6 +13,8 @@ import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.SessionStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.audit.AuditLog;
+import io.github.ayongbox.daos.runtime.audit.AuditQueryService;
+import io.github.ayongbox.daos.runtime.apikey.ApiKeyAdminService;
 import io.github.ayongbox.daos.runtime.app.AppHealthService;
 import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationService;
@@ -22,6 +24,12 @@ import io.github.ayongbox.daos.runtime.identity.IdentityAdminQueryService;
 import io.github.ayongbox.daos.runtime.identity.IdentityAdminService;
 import io.github.ayongbox.daos.runtime.identity.PermissionContextFactory;
 import io.github.ayongbox.daos.runtime.identity.SessionPermissionService;
+import io.github.ayongbox.daos.runtime.permission.PermissionAdminService;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcApiKeyStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcWebhookStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JsonCodec;
+import io.github.ayongbox.daos.runtime.webhook.WebhookAdminService;
+import io.github.ayongbox.daos.runtime.webhook.WebhookDispatcher;
 import io.github.ayongbox.baseon.core.secure.PermissionChecker;
 import io.github.ayongbox.baseon.starter.trace.TraceIdUtil;
 import io.github.ayongbox.daos.web.auth.DaosPermissionChecker;
@@ -118,6 +126,42 @@ public class AuthConfiguration {
     @Bean
     public DictionaryAdminService dictionaryAdminService(DictionaryStore dictionaryStore) {
         return new DictionaryAdminService(dictionaryStore, Clock.systemUTC());
+    }
+
+    @Bean
+    public PermissionAdminService permissionAdminService(
+            MetadataStore metadataStore,
+            IdentityStore identityStore,
+            IdentityAdminService identityAdminService,
+            AuditLog auditLog) {
+        return new PermissionAdminService(
+                metadataStore, identityStore, identityAdminService, auditLog, Clock.systemUTC());
+    }
+
+    @Bean
+    public WebhookDispatcher webhookDispatcher(JsonCodec jsonCodec) {
+        return new WebhookDispatcher(jsonCodec);
+    }
+
+    @Bean
+    public WebhookAdminService webhookAdminService(
+            JdbcWebhookStore webhookStore,
+            WebhookDispatcher webhookDispatcher,
+            MetadataStore metadataStore,
+            AuditLog auditLog) {
+        return new WebhookAdminService(
+                webhookStore, webhookDispatcher, metadataStore, auditLog, Clock.systemUTC());
+    }
+
+    @Bean
+    public ApiKeyAdminService apiKeyAdminService(
+            JdbcApiKeyStore apiKeyStore, AuditLog auditLog) {
+        return new ApiKeyAdminService(apiKeyStore, auditLog, Clock.systemUTC());
+    }
+
+    @Bean
+    public AuditQueryService auditQueryService(AuditStore auditStore) {
+        return new AuditQueryService(auditStore);
     }
 
     @Bean

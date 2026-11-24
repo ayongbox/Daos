@@ -254,6 +254,29 @@ public final class JdbcStoreSchema {
                 """
                 CREATE INDEX IF NOT EXISTS idx_daos_record_attachment_record
                   ON daos_record_attachment (tenant_id, app_id, table_id, record_id)
-                """);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS daos_webhook (
+                  tenant_id VARCHAR(64) NOT NULL,
+                  webhook_id VARCHAR(64) NOT NULL,
+                  app_id VARCHAR(64) NOT NULL,
+                  updated_at VARCHAR(40) NOT NULL,
+                  payload %s NOT NULL,
+                  PRIMARY KEY (tenant_id, webhook_id)
+                )
+                """.formatted(largeText),
+                """
+                CREATE INDEX IF NOT EXISTS idx_daos_webhook_app
+                  ON daos_webhook (tenant_id, app_id)
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS daos_api_key (
+                  tenant_id VARCHAR(64) NOT NULL,
+                  key_id VARCHAR(64) NOT NULL,
+                  created_at VARCHAR(40) NOT NULL,
+                  payload %s NOT NULL,
+                  PRIMARY KEY (tenant_id, key_id)
+                )
+                """.formatted(largeText));
     }
 }

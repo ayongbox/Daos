@@ -46,10 +46,13 @@ import {
   type HealthIssue,
   type ReleaseRepairRoute
 } from './api';
+import { AdminAudit } from './AdminAudit';
+import { AdminApiKeys } from './AdminApiKeys';
 import { AdminDepartments } from './AdminDepartments';
 import { AdminDictionaries } from './AdminDictionaries';
 import { AdminMembers } from './AdminMembers';
 import { AdminPending } from './AdminPending';
+import { AdminWebhooks } from './AdminWebhooks';
 import {
   AppCenter,
   AppCenterStatus,
@@ -1124,28 +1127,19 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               description="密码策略、登录方式与会话时长，将在 P6-c 接入。"
             />
           ) : selectedKey === 'admin-api-keys' ? (
-            <AdminPending
-              title="开放 API"
-              description="开放 API 密钥的创建、轮换、吊销与限流，将在 P6-b 接入。"
-            />
+            <AdminApiKeys />
           ) : selectedKey === 'admin-audit' ? (
-            <AdminPending
-              title="审计日志"
-              description="审计日志的查询、筛选与导出，将在 P6-b 接入。"
-            />
+            <AdminAudit />
           ) : selectedKey === 'components' ? (
             <ComponentGallery />
           ) : !draft ? (
             <SkeletonCard rows={4} />
           ) : selectedKey === 'app-perm' ? (
-            <AppPermissions appName={draft.displayName} />
+            <AppPermissions appId={draft.id} appName={draft.displayName} />
           ) : selectedKey === 'admin-dictionaries' ? (
             <AdminDictionaries appId={draft.id} />
           ) : selectedKey === 'webhooks' ? (
-            <AdminPending
-              title="Webhook 管理"
-              description="应用事件订阅、投递记录、失败重试与死信队列，将在 P6-b 接入。"
-            />
+            <AdminWebhooks appId={draft.id} appName={draft.displayName} />
           ) : selectedKey === 'app-setting' ? (
             <AppSettings
               app={draft}

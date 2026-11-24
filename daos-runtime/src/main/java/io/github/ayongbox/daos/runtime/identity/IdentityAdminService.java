@@ -341,6 +341,32 @@ public final class IdentityAdminService {
         return binding;
     }
 
+    /**
+     * 解除成员的角色绑定。绑定按软删除保留，便于审计追溯。
+     */
+    public void unbindRole(String tenantId, String operatorId, String memberId, String roleId) {
+        requireText(tenantId, "tenantId");
+        requireText(operatorId, "operatorId");
+        requireText(memberId, "memberId");
+        requireText(roleId, "roleId");
+
+        RoleBinding current = identityStore.findBindings(tenantId, memberId).stream()
+                .filter(binding -> !binding.deleted())
+                .filter(binding -> binding.roleId().equals(roleId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("成员未持有角色: " + roleId));
+
+        String now = now();
+        identityStore.saveBinding(new RoleBinding(
+                current.id(), current.tenantId(), current.roleId(), current.memberId(),
+                current.ext(), current.createdBy(), current.createdAt(), operatorId, now, true,
+                current.schemaVersion()));
+        auditLog.record(new AuditEvent(
+                Ids.ulid(), tenantId, null, operatorId, AuditAction.DELETE, null, roleId,
+                AuditOutcome.SUCCESS, null, null, null, null, Instant.now(clock),
+                Map.of("memberId", memberId, "bindId", current.id())));
+    }
+
     private OrgDepartment activeDepartment(String tenantId, String departmentId) {
         OrgDepartment department = identityStore.findDepartments(tenantId).stream()
                 .filter(candidate -> candidate.id().equals(departmentId))

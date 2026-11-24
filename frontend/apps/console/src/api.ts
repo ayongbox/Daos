@@ -689,6 +689,144 @@ export interface RecordAttachment {
   versions: RecordAttachmentVersion[];
 }
 
+export interface PermissionRole {
+  id: string;
+  code: string;
+  name: string;
+  memberCount: number;
+  memberIds: string[];
+}
+
+export interface PermissionField {
+  id: string;
+  code: string;
+  label: string;
+}
+
+export interface PermissionTable {
+  code: string;
+  name: string;
+  fields: PermissionField[];
+}
+
+export interface PermissionRule {
+  roleId: string;
+  tableCode: string;
+  actions: string[];
+  scopeType: string | null;
+  ownerFieldId: string | null;
+  deptFieldId: string | null;
+  userIds: string[];
+  hiddenFieldIds: string[];
+  readonlyFieldIds: string[];
+}
+
+export interface PermissionBlocker {
+  roleId: string;
+  roleName: string;
+  tableCode: string | null;
+}
+
+export interface PermissionSnapshot {
+  appId: string;
+  appCode: string;
+  appName: string;
+  roles: PermissionRole[];
+  tables: PermissionTable[];
+  rules: PermissionRule[];
+  blockers: PermissionBlocker[];
+}
+
+export interface PermissionRuleCommand {
+  actions: string[];
+  scopeType: string | null;
+  ownerFieldId: string | null;
+  deptFieldId: string | null;
+  userIds: string[];
+  hiddenFieldIds: string[];
+  readonlyFieldIds: string[];
+}
+
+export type WebhookDeliveryStatus = 'SUCCESS' | 'FAILED' | 'DEAD';
+
+export interface WebhookDeliveryView {
+  id: string;
+  eventType: string;
+  status: WebhookDeliveryStatus;
+  attempts: number;
+  lastError: string | null;
+  occurredAt: string;
+  payload: string;
+}
+
+export interface WebhookSubscriptionView {
+  id: string;
+  eventTypes: string[];
+  targetUrl: string;
+  secretPreview: string;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+  deliveries: WebhookDeliveryView[];
+}
+
+export interface WebhookCreateResponse {
+  subscription: WebhookSubscriptionView;
+  secret: string;
+}
+
+export interface ApiKeyView {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  enabled: boolean;
+  createdBy: string;
+  createdAt: string;
+  lastUsedAt: string;
+  revokedAt: string;
+}
+
+export interface ApiKeySecretResponse {
+  key: ApiKeyView;
+  secret: string;
+}
+
+export interface AuditEventView {
+  id: string;
+  appId: string | null;
+  subjectId: string;
+  subjectName: string;
+  action: string;
+  resourceType: string | null;
+  resourceId: string | null;
+  outcome: string;
+  message: string;
+  clientIp: string | null;
+  userAgent: string | null;
+  traceId: string | null;
+  occurredAt: string;
+  detail: Record<string, unknown>;
+}
+
+export interface AuditPage {
+  total: number;
+  current: number;
+  size: number;
+  records: AuditEventView[];
+}
+
+export interface AuditQuery {
+  subjectId?: string;
+  subjectUsername?: string;
+  action?: string;
+  from?: string;
+  to?: string;
+  keyword?: string;
+  current?: number;
+  size?: number;
+}
+
 export const api = {
   login: (tenantId: string, username: string, password: string) =>
     client.post<LoginResponse>('/api/auth/login', { tenantId, username, password }),
@@ -939,8 +1077,68 @@ export const api = {
       body
     ),
   deleteDictionary: (appId: string, code: string) =>
-    client.delete<void>(`/api/apps/${appId}/dictionaries/${encodeURIComponent(code)}`)
+    client.delete<void>(`/api/apps/${appId}/dictionaries/${encodeURIComponent(code)}`),
+  permissionSnapshot: (appId: string) =>
+    client.get<PermissionSnapshot>(`/api/admin/apps/${appId}/permissions`),
+  createAppRole: (appId: string, body: { code: string; name: string }) =>
+    client.post<PermissionRole>(`/api/admin/apps/${appId}/permissions/roles`, body),
+  setRoleMembers: (appId: string, roleId: string, memberIds: string[]) =>
+    client.put<PermissionSnapshot>(
+      `/api/admin/apps/${appId}/permissions/roles/${roleId}/members`,
+      { memberIds }
+    ),
+  saveRoleRule: (
+    appId: string,
+    roleId: string,
+    tableCode: string,
+    body: PermissionRuleCommand
+  ) =>
+    client.put<PermissionSnapshot>(
+      `/api/admin/apps/${appId}/permissions/roles/${roleId}/rules/${encodeURIComponent(tableCode)}`,
+      body
+    ),
+  listWebhooks: (appId: string) =>
+    client.get<WebhookSubscriptionView[]>(`/api/apps/${appId}/webhooks`),
+  createWebhook: (
+    appId: string,
+    body: { eventTypes: string[]; targetUrl: string; secret?: string }
+  ) => client.post<WebhookCreateResponse>(`/api/apps/${appId}/webhooks`, body),
+  updateWebhook: (appId: string, id: string, enabled: boolean) =>
+    client.put<WebhookSubscriptionView>(`/api/apps/${appId}/webhooks/${id}`, { enabled }),
+  deleteWebhook: (appId: string, id: string) =>
+    client.delete<void>(`/api/apps/${appId}/webhooks/${id}`),
+  testWebhook: (appId: string, id: string) =>
+    client.post<WebhookSubscriptionView>(`/api/apps/${appId}/webhooks/${id}/test`),
+  retryWebhookDelivery: (appId: string, id: string, deliveryId: string) =>
+    client.post<WebhookSubscriptionView>(
+      `/api/apps/${appId}/webhooks/${id}/deliveries/${deliveryId}/retry`
+    ),
+  listApiKeys: () => client.get<ApiKeyView[]>('/api/admin/api-keys'),
+  createApiKey: (body: { name: string; scopes: string[] }) =>
+    client.post<ApiKeySecretResponse>('/api/admin/api-keys', body),
+  rotateApiKey: (id: string) =>
+    client.post<ApiKeySecretResponse>(`/api/admin/api-keys/${id}/rotate`),
+  revokeApiKey: (id: string) =>
+    client.post<ApiKeyView>(`/api/admin/api-keys/${id}/revoke`),
+  queryAuditEvents: (query: AuditQuery) =>
+    client.get<AuditPage>(`/api/admin/audit-events?${auditParams(query)}`),
+  exportAuditEvents: (query: AuditQuery) =>
+    client.getBlob(`/api/admin/audit-events/export?${auditParams(query)}`)
 };
+
+function auditParams(query: AuditQuery): string {
+  const params = new URLSearchParams({
+    current: String(query.current ?? 1),
+    size: String(query.size ?? 8)
+  });
+  if (query.subjectId) params.set('subjectId', query.subjectId);
+  if (query.subjectUsername) params.set('subjectUsername', query.subjectUsername);
+  if (query.action) params.set('action', query.action);
+  if (query.from) params.set('from', query.from);
+  if (query.to) params.set('to', query.to);
+  if (query.keyword) params.set('keyword', query.keyword);
+  return params.toString();
+}
 
 /**
  * 统一错误文案：401 已由全局会话失效事件统一处理并回到登录页，
