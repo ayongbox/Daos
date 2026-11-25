@@ -18,7 +18,7 @@ import {
   Switch,
   Typography
 } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, WarningOutlined } from '@ant-design/icons';
 import { newId, uniqueCode } from '@daos/designer';
 import { ModalForm, requiredRule, tokens } from '@daos/ui';
 import { componentFor } from '@daos/renderer';
@@ -562,34 +562,65 @@ export function FormDesigner({
           新建
         </Button>
         <Divider type="vertical" />
-        <Segmented
-          value={tool}
-          options={[
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {([
             { label: '选择', value: 'select' },
             { label: '平移', value: 'pan' },
             { label: '联动规则', value: 'rule' }
-          ]}
-          onChange={(value) => {
-            const next = value as DesignerTool;
-            setTool(next);
-            if (next === 'rule') setTab('linkage');
-          }}
-        />
+          ] as const).map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => {
+                setTool(item.value);
+                if (item.value === 'rule') setTab('linkage');
+              }}
+              style={{
+                height: 32,
+                padding: '0 8px',
+                borderRadius: tokens.radiusSm,
+                fontSize: 13,
+                background: tool === item.value ? tokens.colorPrimaryBg : 'transparent',
+                color: tool === item.value ? tokens.colorPrimary : tokens.colorTextSecondary,
+                transition: 'all 0.15s ease-out'
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         <Divider type="vertical" />
-        <Button onClick={runValidation}>校验</Button>
+        <button
+          type="button"
+          onClick={runValidation}
+          style={{
+            height: 32,
+            padding: '0 8px',
+            borderRadius: tokens.radiusSm,
+            fontSize: 13,
+            color: tokens.colorTextSecondary,
+            transition: 'all 0.15s ease-out'
+          }}
+        >
+          校验
+        </button>
         {warnings.length > 0 ? (
           <span
             style={{
               height: 24,
               lineHeight: '24px',
-              padding: '0 10px',
+              padding: '0 8px',
               borderRadius: 12,
               border: `1px solid ${tokens.colorWarningBorder}`,
               background: tokens.colorWarningBg,
-              color: tokens.colorWarning,
-              fontSize: 12
+              color: tokens.colorWarningText,
+              fontSize: 12,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4
             }}
           >
+            <WarningOutlined style={{ color: tokens.colorWarning, fontSize: 12 }} />
             {warnings.length} 条警告
           </span>
         ) : null}

@@ -10,16 +10,15 @@ import {
   DeleteOutlined,
   DownOutlined,
   EyeOutlined,
+  FormOutlined,
   LockOutlined,
   PaperClipOutlined,
   PlusOutlined,
-  PushpinOutlined,
+  TableOutlined,
   ThunderboltOutlined
 } from '@ant-design/icons';
 import type { FormField, SchemaField, SchemaForm, SchemaTable } from '@daos/metadata';
-import { componentLabel } from '@daos/renderer';
 import { tokens } from '@daos/ui';
-import { FIELD_FAMILY_COLOR } from './EntityCard';
 import {
   actionLabel,
   componentFamilyColor,
@@ -60,39 +59,90 @@ function boundOf(field: FormField, table: SchemaTable | null): SchemaField | nul
 /** 字段块里的控件静态预览（设计稿 .ctl 体系）。 */
 function ControlMock({ field, bound }: { field: FormField; bound: SchemaField | null }) {
   const base: React.CSSProperties = {
-    minHeight: 32,
-    background: tokens.colorFillTertiary,
+    minHeight: 36,
+    border: `1px solid ${tokens.colorBorder}`,
     borderRadius: tokens.radiusSm,
+    background: tokens.colorBgContainer,
     display: 'flex',
     alignItems: 'center',
-    gap: 6,
-    padding: '0 10px',
-    fontSize: 13,
-    color: tokens.colorTextSecondary
+    gap: 8,
+    padding: '0 12px',
+    fontSize: 14,
+    color: tokens.colorTextPrimary,
+    lineHeight: 1.55
   };
+  const tailIcon: React.CSSProperties = { marginLeft: 'auto', color: tokens.colorTextTertiary, fontSize: 10, flex: 'none' };
   if (['auto_number', 'formula', 'rollup'].includes(field.component)) {
     return (
-      <div style={{ ...base, fontFamily: tokens.fontFamilyMono, color: tokens.colorTextTertiary }}>
-        <LockOutlined style={{ fontSize: 12 }} />
-        {SAMPLE_TEXT[field.component] ?? field.fieldId ?? '计算值'}
+      <div style={{ ...base, background: tokens.colorFillTertiary, color: tokens.colorTextSecondary }}>
+        <LockOutlined style={{ ...tailIcon, fontSize: 12 }} />
+        <span style={{ fontFamily: tokens.fontFamilyMono, fontSize: 13 }}>
+          {SAMPLE_TEXT[field.component] ?? field.fieldId ?? '计算值'}
+        </span>
       </div>
     );
   }
   if (field.component === 'subform') {
     return <SubformMock field={field} />;
   }
-  if (['select', 'multi_select', 'radio', 'relation', 'member', 'member_multi', 'department', 'department_multi'].includes(field.component)) {
-    const label =
-      field.component === 'member' || field.component === 'member_multi' || field.component === 'department' || field.component === 'department_multi'
-        ? '林晓'
-        : ((field.props.options as Array<{ label: string; value: string }> | undefined)?.[0]?.label ?? SAMPLE_TEXT[field.component] ?? '请选择');
+  if (['relation', 'member', 'member_multi', 'department', 'department_multi'].includes(field.component)) {
+    const name = field.component === 'relation' ? '华宁精密制造' : '林嘉';
     return (
-      <div style={{ ...base, justifyContent: 'space-between' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ width: 8, height: 8, borderRadius: '50%', background: componentFamilyColor(field.component), flex: 'none' }} />
+      <div style={base}>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            height: 28,
+            padding: '0 10px 0 4px',
+            border: `1px solid ${tokens.colorBorder}`,
+            borderRadius: 14,
+            fontSize: 13
+          }}
+        >
+          <span
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: '50%',
+              background: tokens.colorPrimaryBg,
+              color: tokens.colorPrimary,
+              fontSize: 12,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flex: 'none'
+            }}
+          >
+            {name[0]}
+          </span>
+          {name}
+        </span>
+        {field.component === 'relation' ? <DownOutlined style={tailIcon} /> : null}
+      </div>
+    );
+  }
+  if (['select', 'multi_select', 'radio'].includes(field.component)) {
+    const label = (field.props.options as Array<{ label: string; value: string }> | undefined)?.[0]?.label ?? SAMPLE_TEXT.select ?? '选项一';
+    return (
+      <div style={base}>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            height: 22,
+            padding: '0 8px',
+            border: `1px solid ${tokens.colorBorder}`,
+            borderRadius: 11,
+            fontSize: 12
+          }}
+        >
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: componentFamilyColor(field.component), flex: 'none' }} />
           {label}
         </span>
-        <DownOutlined style={{ fontSize: 10, color: tokens.colorTextTertiary }} />
+        <DownOutlined style={tailIcon} />
       </div>
     );
   }
@@ -105,9 +155,9 @@ function ControlMock({ field, bound }: { field: FormField; bound: SchemaField | 
   }
   if (field.component === 'date' || field.component === 'datetime') {
     return (
-      <div style={{ ...base, justifyContent: 'space-between', fontFamily: tokens.fontFamilyMono, fontSize: 12 }}>
+      <div style={base}>
         {SAMPLE_TEXT[field.component === 'datetime' ? 'datetime' : 'date']}
-        <CalendarOutlined style={{ color: tokens.colorTextTertiary }} />
+        <CalendarOutlined style={tailIcon} />
       </div>
     );
   }
@@ -120,7 +170,11 @@ function ControlMock({ field, bound }: { field: FormField; bound: SchemaField | 
     );
   }
   if (field.component === 'textarea' || field.component === 'richtext') {
-    return <div style={{ ...base, minHeight: 56, alignItems: 'flex-start', paddingTop: 8 }}>{field.placeholder ?? '多行文本预览'}</div>;
+    return (
+      <div style={{ ...base, minHeight: 52, alignItems: 'flex-start', paddingTop: 8, color: tokens.colorTextSecondary }}>
+        {field.placeholder ?? '多行文本预览'}
+      </div>
+    );
   }
   if (field.component === 'rating') {
     return (
@@ -133,31 +187,84 @@ function ControlMock({ field, bound }: { field: FormField; bound: SchemaField | 
 }
 
 function SubformMock({ field }: { field: FormField }) {
-  const columns = field.subformFields ?? [];
+  const columns = (field.subformFields ?? []).slice(0, 5);
   return (
     <div style={{ border: `1px solid ${tokens.colorBorder}`, borderRadius: tokens.radiusSm, overflow: 'hidden' }}>
-      <div style={{ display: 'flex', background: tokens.colorFillTertiary, fontSize: 12, color: tokens.colorTextSecondary }}>
-        {columns.slice(0, 5).map((column) => (
-          <div key={column.id} style={{ flex: 1, padding: '6px 10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {column.label ?? column.fieldId}
-          </div>
-        ))}
-        {columns.length === 0 ? <div style={{ flex: 1, padding: '6px 10px' }}>子字段</div> : null}
+      <div
+        style={{
+          height: 32,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '0 12px',
+          background: tokens.colorFillTertiary,
+          borderBottom: `1px solid ${tokens.colorBorder}`
+        }}
+      >
+        <TableOutlined style={{ fontSize: 12, color: tokens.colorTextTertiary }} />
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{field.label ?? '子表单'}</span>
+        <span
+          style={{
+            height: 24,
+            lineHeight: '24px',
+            padding: '0 8px',
+            borderRadius: 12,
+            border: `1px solid ${tokens.colorBorder}`,
+            fontSize: 12,
+            color: tokens.colorTextSecondary
+          }}
+        >
+          subform
+        </span>
+        <button
+          type="button"
+          style={{
+            marginLeft: 'auto',
+            height: 26,
+            padding: '0 10px',
+            borderRadius: tokens.radiusSm,
+            border: `1px solid ${tokens.colorBorder}`,
+            fontSize: 12,
+            color: tokens.colorTextPrimary
+          }}
+        >
+          添加行
+        </button>
       </div>
-      <div style={{ display: 'flex', fontSize: 12, color: tokens.colorTextTertiary, padding: '8px 10px' }}>
-        {columns.length > 0 ? (
-          columns.slice(0, 5).map((column) => (
-            <div key={column.id} style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              —
-            </div>
-          ))
-        ) : (
-          <div style={{ flex: 1 }}>暂无子字段</div>
-        )}
-      </div>
-      <div style={{ padding: '6px 10px', borderTop: `1px solid ${tokens.colorBorder}`, fontSize: 12, color: tokens.colorPrimary }}>
-        + 添加行
-      </div>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr>
+            {(columns.length > 0 ? columns.map((column) => column.label ?? column.fieldId ?? '子字段') : ['子字段']).map((title) => (
+              <th
+                key={title}
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: tokens.colorTextSecondary,
+                  textAlign: 'left',
+                  padding: '6px 12px',
+                  background: tokens.colorFillTertiary,
+                  borderBottom: `1px solid ${tokens.colorBorder}`
+                }}
+              >
+                {title}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {(columns.length > 0 ? columns : [null]).map((column, index) => (
+              <td
+                key={column?.id ?? index}
+                style={{ fontSize: 13, padding: '6px 12px', borderBottom: `1px solid ${tokens.colorBorder}`, color: tokens.colorTextTertiary }}
+              >
+                —
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -234,6 +341,7 @@ export function FormCanvas({
 }: FormCanvasProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [hoverId, setHoverId] = useState<string | null>(null);
 
   function handleDragOver(event: React.DragEvent) {
     event.preventDefault();
@@ -274,8 +382,9 @@ export function FormCanvas({
         minWidth: 0,
         position: 'relative',
         background: tokens.colorCanvasBg,
-        backgroundImage: `radial-gradient(${tokens.colorCanvasDot} 1px, transparent 1px)`,
+        backgroundImage: `radial-gradient(circle, ${tokens.colorCanvasDot} 1px, transparent 1px)`,
         backgroundSize: '12px 12px',
+        backgroundPosition: '6px 6px',
         borderRadius: tokens.radiusMd,
         overflow: 'auto',
         display: 'flex',
@@ -287,21 +396,21 @@ export function FormCanvas({
       <div
         style={{
           position: 'absolute',
-          top: 16,
-          left: 16,
+          top: 12,
+          left: 12,
           height: 28,
           padding: '0 10px',
-          background: tokens.colorCanvasLabelBg,
-          border: `1px solid ${tokens.colorCanvasLabelBorder}`,
-          borderRadius: tokens.radiusSm,
+          background: tokens.colorDockBg,
+          border: `1px solid ${tokens.colorDockBorder}`,
+          borderRadius: 14,
           display: 'flex',
           alignItems: 'center',
-          gap: 6,
-          color: tokens.colorTextInverse,
+          gap: 8,
+          color: tokens.colorDockTextTertiary,
           fontSize: 12
         }}
       >
-        <PushpinOutlined style={{ color: tokens.colorDockKeyword }} />
+        <FormOutlined style={{ fontSize: 12 }} />
         表单画布 · 所见即所得{preview ? ' · 预览模式' : ''}
       </div>
 
@@ -310,23 +419,23 @@ export function FormCanvas({
         <div
           style={{
             position: 'absolute',
-            top: 16,
+            top: 12,
             left: '50%',
             transform: 'translateX(-50%)',
             height: 28,
             padding: '0 12px',
-            background: tokens.colorCanvasLabelBg,
-            border: `1px solid ${tokens.colorPrimaryHover}`,
+            background: tokens.colorDockBg,
+            border: `1px solid ${tokens.colorDockBorder}`,
             borderRadius: 14,
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            color: tokens.colorTextInverse,
+            color: tokens.colorDockText,
             fontSize: 12,
             zIndex: 2
           }}
         >
-          <EyeOutlined style={{ color: tokens.colorDockKeyword }} />
+          <EyeOutlined style={{ fontSize: 12 }} />
           预览模式 · 表单运行态
         </div>
       ) : null}
@@ -339,22 +448,23 @@ export function FormCanvas({
           transform: `scale(${zoom})`,
           transformOrigin: 'top center',
           background: tokens.colorBgContainer,
-          borderRadius: tokens.radiusLg,
+          border: `1px solid ${tokens.colorBorder}`,
+          borderRadius: tokens.radiusMd,
           boxShadow: tokens.shadowDark,
           flex: 'none'
         }}
       >
         {/* 画板头 */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '20px 24px 4px' }}>
-          <span style={{ fontSize: 16, fontWeight: 600 }}>{form.displayName}</span>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '16px 28px 8px' }}>
+          <span style={{ fontSize: 18, fontWeight: 600 }}>{form.displayName}</span>
           <span style={{ fontFamily: tokens.fontFamilyMono, fontSize: 12, color: tokens.colorTextSecondary }}>{form.code}</span>
           <span
             style={{
               marginLeft: 'auto',
-              height: 22,
-              lineHeight: '22px',
+              height: 24,
+              lineHeight: '24px',
               padding: '0 8px',
-              borderRadius: tokens.radiusSm,
+              borderRadius: 12,
               border: `1px solid ${tokens.colorBorder}`,
               fontSize: 12,
               color: tokens.colorTextSecondary
@@ -362,9 +472,6 @@ export function FormCanvas({
           >
             {form.status === 'DRAFT' ? `草稿 v${form.version}` : `已发布 v${form.version}`}
           </span>
-        </div>
-        <div style={{ padding: '0 24px 8px', fontSize: 12, color: tokens.colorTextTertiary }}>
-          绑定数据表 {table ? `${table.displayName} · ${table.code}` : '—'}
         </div>
 
         {/* 表单体 */}
@@ -378,7 +485,7 @@ export function FormCanvas({
             onDragOver={preview ? undefined : handleDragOver}
             onDragLeave={() => setDropIndex(null)}
             onDrop={preview ? undefined : handleDrop}
-            style={{ display: 'flex', flexWrap: 'wrap', padding: '8px 20px 24px' }}
+            style={{ display: 'flex', flexWrap: 'wrap', padding: '8px 28px 16px' }}
           >
             {form.fields.map((item, index) => {
               const bound = boundOf(item, table);
@@ -386,6 +493,13 @@ export function FormCanvas({
               const missing = item.component !== 'subform' && item.fieldId !== null && bound === null;
               const linkageRules = form.linkages.filter((rule) =>
                 rule.then.some((action) => action.fieldId === item.fieldId || action.targetFieldIds.includes(item.fieldId ?? ''))
+              );
+              const isLinkageTarget = form.linkages.some((rule) =>
+                rule.then.some(
+                  (action) =>
+                    (action.action === 'show' || action.action === 'hide') &&
+                    (action.fieldId === item.fieldId || action.targetFieldIds.includes(item.fieldId ?? ''))
+                )
               );
               return (
                 <div
@@ -401,16 +515,24 @@ export function FormCanvas({
                     event.stopPropagation();
                     if (!preview) onSelectField(item.id);
                   }}
+                  onMouseEnter={() => setHoverId(item.id)}
+                  onMouseLeave={() => setHoverId((value) => (value === item.id ? null : value))}
                   style={{
                     width: `calc(${spanPercent(item.span)}% - 8px)`,
                     margin: 4,
                     position: 'relative',
                     borderRadius: tokens.radiusSm,
-                    border: `1px solid ${selected && !preview ? tokens.colorPrimary : tokens.colorBorder}`,
-                    background: selected && !preview ? tokens.colorPrimaryBg : tokens.colorBgContainer,
-                    padding: '10px 12px',
+                    border: `1px solid ${hoverId === item.id && !selected && !preview ? tokens.colorBorder : 'transparent'}`,
+                    background:
+                      isLinkageTarget && !preview
+                        ? tokens.colorPrimaryBg
+                        : hoverId === item.id && !preview
+                          ? tokens.colorFillTertiary
+                          : tokens.colorBgContainer,
+                    boxShadow: selected && !preview ? `0 0 0 1px ${tokens.colorPrimary}` : 'none',
+                    padding: '5px 10px',
                     cursor: preview ? 'default' : 'pointer',
-                    transition: 'border-color 0.15s ease-out, background 0.15s ease-out'
+                    transition: 'all 0.15s ease-out'
                   }}
                 >
                   {/* 选中手柄 */}
@@ -427,50 +549,42 @@ export function FormCanvas({
                             position: 'absolute',
                             width: 8,
                             height: 8,
-                            background: tokens.colorBgContainer,
-                            border: `1.5px solid ${tokens.colorPrimaryHover}`,
-                            left: cx ? undefined : -4.5,
-                            right: cx ? -4.5 : undefined,
-                            top: cy ? undefined : -4.5,
-                            bottom: cy ? -4.5 : undefined
+                            background: tokens.colorPrimaryHover,
+                            left: cx ? undefined : -4,
+                            right: cx ? -4 : undefined,
+                            top: cy ? undefined : -4,
+                            bottom: cy ? -4 : undefined
                           }}
                         />
                       ))
                     : null}
 
                   {/* 标签行 */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 3, fontSize: 13, color: tokens.colorTextSecondary }}>
                     {item.requiredOverride || bound?.constraints.required ? (
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: tokens.colorError, flex: 'none' }} />
+                      <span style={{ width: 4, height: 4, borderRadius: '50%', background: tokens.colorError, flex: 'none' }} />
                     ) : null}
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>{item.label ?? bound?.displayName ?? item.fieldId ?? '未绑定字段'}</span>
-                    <span
-                      style={{
-                        fontFamily: tokens.fontFamilyMono,
-                        fontSize: 11,
-                        color: tokens.colorTextTertiary,
-                        background: tokens.colorFillTertiary,
-                        borderRadius: 4,
-                        padding: '1px 5px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          background: bound ? FIELD_FAMILY_COLOR[bound.logicalType] : componentFamilyColor(item.component),
-                          flex: 'none'
-                        }}
-                      />
-                      {bound ? `${bound.code} · ${bound.logicalType}` : item.component === 'subform' ? `${tables.find((t) => t.id === item.subformTableId)?.code ?? 'subform'} · subform` : `— · ${item.component}`}
-                    </span>
+                    <span>{item.label ?? bound?.displayName ?? item.fieldId ?? '未绑定字段'}</span>
                     {missing ? (
                       <span style={{ fontSize: 11, color: tokens.colorError }}>字段已删除</span>
                     ) : null}
+                    <span
+                      style={{
+                        marginLeft: 'auto',
+                        fontFamily: tokens.fontFamilyMono,
+                        fontSize: 12,
+                        color: tokens.colorTextTertiary,
+                        flex: 'none'
+                      }}
+                    >
+                      {bound
+                        ? isLinkageTarget && !preview
+                          ? `${bound.logicalType} · 联动显示`
+                          : `${bound.code} · ${bound.logicalType}`
+                        : item.component === 'subform'
+                          ? `${tables.find((t) => t.id === item.subformTableId)?.code ?? 'subform'} · subform`
+                          : `— · ${item.component}`}
+                    </span>
                     {selected && !preview ? (
                       <button
                         type="button"
@@ -478,7 +592,7 @@ export function FormCanvas({
                           event.stopPropagation();
                           onRemoveField(item.id);
                         }}
-                        style={{ marginLeft: 'auto', color: tokens.colorTextTertiary, fontSize: 12 }}
+                        style={{ color: tokens.colorTextTertiary, fontSize: 12, display: 'flex', flex: 'none' }}
                       >
                         <DeleteOutlined />
                       </button>
@@ -490,7 +604,7 @@ export function FormCanvas({
 
                   {/* 联动 linktag */}
                   {!preview && linkageRules.length > 0 ? (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
                       {linkageRules.slice(0, 2).map((rule) => {
                         const condition = rule.when[0];
                         const source = condition
@@ -503,16 +617,17 @@ export function FormCanvas({
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: 4,
+                              gap: 6,
                               height: 22,
                               padding: '0 8px',
                               borderRadius: 11,
-                              border: `1px solid ${tokens.colorBorder}`,
-                              fontSize: 11,
-                              color: tokens.colorTextSecondary
+                              background: tokens.colorWarningBg,
+                              border: `1px solid ${tokens.colorWarningBorder}`,
+                              fontSize: 12,
+                              color: tokens.colorWarningText
                             }}
                           >
-                            <ThunderboltOutlined style={{ color: tokens.colorFieldFamilySelect }} />
+                            <ThunderboltOutlined style={{ color: tokens.colorWarning, fontSize: 12 }} />
                             联动规则
                             <code style={{ fontFamily: tokens.fontFamilyMono, color: tokens.colorTextTertiary }}>
                               when {source} {condition ? operatorLabel(condition.operator) : ''} {condition?.value ? `= ${String(condition.value)}` : ''}
@@ -540,11 +655,11 @@ export function FormCanvas({
                       <span
                         style={{
                           position: 'absolute',
-                          left: '50%',
-                          top: -7,
+                          left: 0,
+                          top: -8,
                           transform: 'translateX(-50%)',
-                          width: 16,
-                          height: 16,
+                          width: 18,
+                          height: 18,
                           borderRadius: '50%',
                           background: tokens.colorPrimary,
                           color: tokens.colorTextInverse,
@@ -566,11 +681,11 @@ export function FormCanvas({
                 <span
                   style={{
                     position: 'absolute',
-                    left: '50%',
-                    top: -7,
+                    left: 0,
+                    top: -8,
                     transform: 'translateX(-50%)',
-                    width: 16,
-                    height: 16,
+                    width: 18,
+                    height: 18,
                     borderRadius: '50%',
                     background: tokens.colorPrimary,
                     color: tokens.colorTextInverse,

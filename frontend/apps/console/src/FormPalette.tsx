@@ -5,10 +5,20 @@
 import { useMemo, useState } from 'react';
 import { Input, Tooltip } from 'antd';
 import {
-  AppstoreOutlined,
+  BarChartOutlined,
+  CalendarOutlined,
+  ControlOutlined,
+  DollarOutlined,
   DownOutlined,
-  RightOutlined,
-  SearchOutlined
+  FontSizeOutlined,
+  FunctionOutlined,
+  LinkOutlined,
+  NumberOutlined,
+  PaperClipOutlined,
+  ProfileOutlined,
+  SearchOutlined,
+  TableOutlined,
+  UserOutlined
 } from '@ant-design/icons';
 import { FIELD_TYPE_LABELS, type FormComponent, type SchemaField, type SchemaTable } from '@daos/metadata';
 import { tokens } from '@daos/ui';
@@ -18,27 +28,41 @@ import { componentFamilyColor, FORM_DRAG_MIME, type FormDragPayload } from './fo
 interface PaletteComponentItem {
   component: FormComponent;
   label: string;
+  icon: React.ReactNode;
   /** 点击 / 拖入时优先绑定的字段逻辑类型。 */
   candidates: Array<SchemaField['logicalType']>;
 }
 
 const BASIC_ITEMS: PaletteComponentItem[] = [
-  { component: 'input', label: '单行文本', candidates: ['text_short', 'email', 'phone', 'url'] },
-  { component: 'textarea', label: '多行文本', candidates: ['text_long', 'rich_text'] },
-  { component: 'currency', label: '金额', candidates: ['number', 'decimal'] },
-  { component: 'date', label: '日期', candidates: ['date', 'datetime'] },
-  { component: 'select', label: '下拉选择', candidates: ['select', 'multi_select', 'boolean'] },
-  { component: 'switch', label: '开关', candidates: ['boolean'] },
-  { component: 'member', label: '成员', candidates: ['member', 'member_multi', 'department', 'department_multi'] },
-  { component: 'attachment', label: '附件', candidates: ['attachment'] }
+  { component: 'input', label: '单行文本', icon: <FontSizeOutlined />, candidates: ['text_short', 'email', 'phone', 'url'] },
+  { component: 'textarea', label: '多行文本', icon: <ProfileOutlined />, candidates: ['text_long', 'rich_text'] },
+  { component: 'currency', label: '金额', icon: <DollarOutlined />, candidates: ['number', 'decimal'] },
+  { component: 'date', label: '日期', icon: <CalendarOutlined />, candidates: ['date', 'datetime'] },
+  { component: 'select', label: '下拉选择', icon: <DownOutlined />, candidates: ['select', 'multi_select', 'boolean'] },
+  { component: 'switch', label: '开关', icon: <ControlOutlined />, candidates: ['boolean'] },
+  { component: 'member', label: '成员', icon: <UserOutlined />, candidates: ['member', 'member_multi', 'department', 'department_multi'] },
+  { component: 'attachment', label: '附件', icon: <PaperClipOutlined />, candidates: ['attachment'] }
 ];
 
 const LAYOUT_ITEMS: PaletteComponentItem[] = [
-  { component: 'subform', label: '子表单', candidates: [] },
-  { component: 'formula', label: '公式', candidates: ['formula', 'auto_number'] },
-  { component: 'rollup', label: '查找', candidates: ['rollup'] },
-  { component: 'rollup', label: '汇总', candidates: ['rollup'] }
+  { component: 'subform', label: '子表单', icon: <TableOutlined />, candidates: [] },
+  { component: 'formula', label: '公式', icon: <FunctionOutlined />, candidates: ['formula', 'auto_number'] },
+  { component: 'rollup', label: '查找', icon: <LinkOutlined />, candidates: ['rollup'] },
+  { component: 'rollup', label: '汇总', icon: <BarChartOutlined />, candidates: ['rollup'] }
 ];
+
+/** 已绑定字段行的类型图标（设计稿 .trow 前缀图标，按族映射）。 */
+function typeIcon(type: SchemaField['logicalType']) {
+  if (type === 'auto_number' || type === 'number') return <NumberOutlined />;
+  if (['decimal', 'currency', 'percent', 'rating', 'progress'].includes(type)) return <DollarOutlined />;
+  if (['date', 'datetime'].includes(type)) return <CalendarOutlined />;
+  if (['select', 'multi_select', 'boolean'].includes(type)) return <DownOutlined />;
+  if (['member', 'member_multi', 'department', 'department_multi'].includes(type)) return <UserOutlined />;
+  if (['relation', 'lookup', 'rollup'].includes(type)) return <LinkOutlined />;
+  if (type === 'attachment') return <PaperClipOutlined />;
+  if (type === 'formula') return <FunctionOutlined />;
+  return <FontSizeOutlined />;
+}
 
 function paletteDragStart(payload: FormDragPayload) {
   return (event: React.DragEvent) => {
@@ -49,27 +73,32 @@ function paletteDragStart(payload: FormDragPayload) {
 }
 
 function ComponentChip({ item, onAdd }: { item: PaletteComponentItem; onAdd: (item: PaletteComponentItem) => void }) {
+  const [hover, setHover] = useState(false);
   return (
     <Tooltip title={`${item.label} · 拖入画布或点击添加`}>
       <div
         draggable
         onDragStart={paletteDragStart({ kind: 'component', component: item.component, candidates: item.candidates })}
         onClick={() => onAdd(item)}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
         style={{
           height: 36,
-          border: `1px solid ${tokens.colorBorder}`,
+          border: `1px solid ${hover ? tokens.colorPrimary : tokens.colorBorder}`,
           borderRadius: tokens.radiusSm,
           background: tokens.colorBgContainer,
+          boxShadow: hover ? tokens.shadowSecondary : 'none',
           display: 'flex',
           alignItems: 'center',
           gap: 6,
           padding: '0 8px',
           cursor: 'grab',
           fontSize: 13,
-          color: tokens.colorTextPrimary,
+          color: hover ? tokens.colorPrimary : tokens.colorTextPrimary,
           transition: 'all 0.15s ease-out'
         }}
       >
+        <span style={{ color: tokens.colorTextTertiary, fontSize: 14, display: 'flex', flex: 'none' }}>{item.icon}</span>
         <span
           style={{
             width: 8,
@@ -85,40 +114,12 @@ function ComponentChip({ item, onAdd }: { item: PaletteComponentItem; onAdd: (it
   );
 }
 
-function PaletteGroup({
-  title,
-  count,
-  open,
-  onToggle,
-  children
-}: {
-  title: string;
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}) {
+/** 分组标题（设计稿 .grp-title：12px 三级文字 + 延伸细线）。 */
+function GroupTitle({ title }: { title: string }) {
   return (
-    <div style={{ flex: 'none' }}>
-      <button
-        type="button"
-        onClick={onToggle}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          fontSize: 13,
-          fontWeight: 500,
-          color: tokens.colorTextPrimary,
-          height: 28
-        }}
-      >
-        {open ? <DownOutlined style={{ fontSize: 10 }} /> : <RightOutlined style={{ fontSize: 10 }} />}
-        {title}
-        <span style={{ marginLeft: 'auto', fontSize: 12, color: tokens.colorTextTertiary, fontWeight: 400 }}>{count}</span>
-      </button>
-      {open ? children : null}
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 4px 6px', flex: 'none' }}>
+      <span style={{ fontSize: 12, color: tokens.colorTextSecondary, whiteSpace: 'nowrap' }}>{title}</span>
+      <span style={{ flex: 1, height: 1, background: tokens.colorBorder }} />
     </div>
   );
 }
@@ -139,9 +140,6 @@ export function FormPalette({
   onSelectUsedField: (fieldId: string) => void;
 }) {
   const [keyword, setKeyword] = useState('');
-  const [basicOpen, setBasicOpen] = useState(true);
-  const [layoutOpen, setLayoutOpen] = useState(true);
-  const [boundOpen, setBoundOpen] = useState(true);
 
   const fields = useMemo(() => {
     const source = table ? table.fields.filter((field) => !field.deleted) : [];
@@ -185,111 +183,94 @@ export function FormPalette({
       <div
         style={{
           flex: 'none',
-          height: 48,
-          padding: '0 16px',
+          height: 44,
+          padding: '0 14px',
           borderBottom: `1px solid ${tokens.colorBorder}`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between'
         }}
       >
-        <span style={{ fontSize: 14, fontWeight: 600 }}>
-          <AppstoreOutlined style={{ marginRight: 6, color: tokens.colorTextTertiary }} />
-          组件面板
+        <span style={{ fontSize: 14, fontWeight: 600 }}>组件面板</span>
+        <span style={{ fontFamily: tokens.fontFamilyMono, fontSize: 12, color: tokens.colorTextTertiary }}>
+          {BASIC_ITEMS.length + LAYOUT_ITEMS.length} 组件
         </span>
-        <span style={{ fontSize: 12, color: tokens.colorTextTertiary }}>{table ? `${table.fields.filter((f) => !f.deleted).length} 组件` : '—'}</span>
       </div>
 
-      <div style={{ flex: 'none', padding: 12 }}>
+      <div style={{ flex: 'none', height: 40, padding: '0 12px 8px' }}>
         <Input
           allowClear
           prefix={<SearchOutlined style={{ color: tokens.colorTextTertiary }} />}
           placeholder="搜索组件"
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
-          style={{ height: 36 }}
+          style={{ height: 32 }}
         />
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 12px' }}>
-        <PaletteGroup title="基础字段" count={BASIC_ITEMS.length} open={basicOpen} onToggle={() => setBasicOpen((v) => !v)}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
-            {BASIC_ITEMS.filter((item) => matchKeyword(item.label)).map((item) => (
-              <ComponentChip key={item.label} item={item} onAdd={handleAdd} />
-            ))}
-          </div>
-        </PaletteGroup>
+        <GroupTitle title="基础字段" />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: '2px 4px' }}>
+          {BASIC_ITEMS.filter((item) => matchKeyword(item.label)).map((item) => (
+            <ComponentChip key={item.label} item={item} onAdd={handleAdd} />
+          ))}
+        </div>
 
-        <PaletteGroup title="布局与计算" count={LAYOUT_ITEMS.length} open={layoutOpen} onToggle={() => setLayoutOpen((v) => !v)}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
-            {LAYOUT_ITEMS.filter((item) => matchKeyword(item.label)).map((item) => (
-              <ComponentChip key={item.label} item={item} onAdd={handleAdd} />
-            ))}
-          </div>
-        </PaletteGroup>
+        <GroupTitle title="布局与计算" />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: '2px 4px' }}>
+          {LAYOUT_ITEMS.filter((item) => matchKeyword(item.label)).map((item) => (
+            <ComponentChip key={item.label} item={item} onAdd={handleAdd} />
+          ))}
+        </div>
 
-        <PaletteGroup
-          title={`已绑定字段 · ${table?.code ?? '—'}`}
-          count={fields.length}
-          open={boundOpen}
-          onToggle={() => setBoundOpen((v) => !v)}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {fields.length === 0 ? (
-              <div style={{ fontSize: 12, color: tokens.colorTextTertiary, padding: '8px 2px' }}>
-                {table ? '没有匹配的字段' : '先在建模设计器创建数据表'}
-              </div>
-            ) : null}
-            {fields.map((field) => {
-              const used = usedFieldIds.has(field.id);
-              return (
-                <div
-                  key={field.id}
-                  draggable
-                  onDragStart={paletteDragStart({ kind: 'field', fieldId: field.id })}
-                  onClick={() => (used ? onSelectUsedField(field.id) : onAddField(field))}
+        <GroupTitle title={`已绑定字段 · ${table?.code ?? '—'}`} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '2px 4px' }}>
+          {fields.length === 0 ? (
+            <div style={{ fontSize: 12, color: tokens.colorTextTertiary, padding: '8px 2px' }}>
+              {table ? '没有匹配的字段' : '先在建模设计器创建数据表'}
+            </div>
+          ) : null}
+          {fields.map((field) => {
+            const used = usedFieldIds.has(field.id);
+            return (
+              <div
+                key={field.id}
+                draggable
+                onDragStart={paletteDragStart({ kind: 'field', fieldId: field.id })}
+                onClick={() => (used ? onSelectUsedField(field.id) : onAddField(field))}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  height: 30,
+                  padding: '0 8px',
+                  borderRadius: tokens.radiusSm,
+                  cursor: 'grab',
+                  fontSize: 13,
+                  color: used ? tokens.colorTextTertiary : tokens.colorTextPrimary,
+                  transition: 'background 0.15s ease-out'
+                }}
+              >
+                <span style={{ color: tokens.colorTextTertiary, fontSize: 14, display: 'flex', flex: 'none' }}>
+                  {typeIcon(field.logicalType)}
+                </span>
+                <span
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    height: 30,
-                    padding: '0 8px',
-                    borderRadius: tokens.radiusSm,
-                    cursor: 'grab',
-                    fontSize: 13,
-                    color: used ? tokens.colorTextTertiary : tokens.colorTextPrimary,
-                    background: used ? tokens.colorFillTertiary : 'transparent',
-                    transition: 'background 0.15s ease-out'
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: FIELD_FAMILY_COLOR[field.logicalType] ?? tokens.colorFieldFamilyCalc,
+                    flex: 'none'
                   }}
-                >
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: FIELD_FAMILY_COLOR[field.logicalType] ?? tokens.colorFieldFamilyCalc,
-                      flex: 'none'
-                    }}
-                  />
-                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{field.displayName}</span>
-                  <span
-                    style={{
-                      fontFamily: tokens.fontFamilyMono,
-                      fontSize: 11,
-                      color: tokens.colorTextTertiary,
-                      background: tokens.colorFillTertiary,
-                      borderRadius: 4,
-                      padding: '1px 5px',
-                      flex: 'none'
-                    }}
-                  >
-                    {field.logicalType}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </PaletteGroup>
+                />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{field.displayName}</span>
+                <span style={{ fontFamily: tokens.fontFamilyMono, fontSize: 12, color: tokens.colorTextTertiary, flex: 'none' }}>
+                  {field.logicalType}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

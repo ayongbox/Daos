@@ -3,7 +3,7 @@
  * 头部（名称 + 编码 + 类型摘要）+ 页签 属性 / 校验 / 联动；属性随组件族分组，
  * 校验页签写入表单级 ValidationRule（UI 级提示），联动页签承载规则编辑。
  */
-import { Segmented } from 'antd';
+import { InfoCircleOutlined } from '@ant-design/icons';
 import {
   PanelField,
   PanelInput,
@@ -185,38 +185,69 @@ export function FormInspector({
       }}
     >
       {/* 头部 */}
-      <div style={{ flex: 'none', padding: '12px 16px', borderBottom: `1px solid ${tokens.colorBorder}` }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <div style={{ flex: 'none', padding: '12px 16px 10px', borderBottom: `1px solid ${tokens.colorBorder}` }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span style={{ fontSize: 15, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {selectedField ? selectedField.label ?? '未命名字段' : form.displayName}
           </span>
-          <span style={{ fontFamily: tokens.fontFamilyMono, fontSize: 11, color: tokens.colorTextTertiary, flex: 'none' }}>
+          <span style={{ fontFamily: tokens.fontFamilyMono, fontSize: 12, color: tokens.colorTextSecondary, flex: 'none' }}>
             {selectedField ? bound?.code ?? selectedField.component : form.code}
           </span>
         </div>
         <div style={{ fontSize: 12, color: tokens.colorTextSecondary, marginTop: 2 }}>
           {selectedField
-            ? `${componentLabel(selectedField.component)} · ${required ? '必填 · ' : ''}宽度 ${Math.round(spanPercent(selectedField.span))}%`
+            ? `${bound?.logicalType ?? componentLabel(selectedField.component)} · ${required ? '必填 · ' : ''}宽度 ${Math.round(spanPercent(selectedField.span))}%`
             : `绑定 ${table ? `${table.displayName} · ${table.code}` : '—'}`}
         </div>
       </div>
 
-      {/* 页签 */}
-      <div style={{ flex: 'none', padding: '8px 12px' }}>
-        <Segmented
-          block
-          size="small"
-          value={tab}
-          options={[
-            { label: '属性', value: 'props' },
-            { label: '校验', value: 'validation' },
-            { label: '联动', value: 'linkage' }
-          ]}
-          onChange={(value) => onTabChange(value as FormInspectorTab)}
-        />
+      {/* 页签（设计稿下划线 tabs） */}
+      <div
+        style={{
+          flex: 'none',
+          height: 36,
+          display: 'flex',
+          gap: 2,
+          padding: '0 12px',
+          borderBottom: `1px solid ${tokens.colorBorder}`
+        }}
+      >
+        {([
+          { label: '属性', value: 'props' },
+          { label: '校验', value: 'validation' },
+          { label: '联动', value: 'linkage' }
+        ] as const).map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            onClick={() => onTabChange(item.value)}
+            style={{
+              position: 'relative',
+              padding: '0 12px',
+              fontSize: 13,
+              fontWeight: tab === item.value ? 500 : 400,
+              color: tab === item.value ? tokens.colorPrimary : tokens.colorTextSecondary,
+              transition: 'all 0.15s ease-out'
+            }}
+          >
+            {item.label}
+            {tab === item.value ? (
+              <span
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: -1,
+                  height: 2,
+                  background: tokens.colorPrimary
+                }}
+              />
+            ) : null}
+          </button>
+        ))}
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 16px 16px' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 24px' }}>
         {/* ───────── 属性 ───────── */}
         {tab === 'props' ? (
           !selectedField ? (
@@ -463,16 +494,21 @@ export function FormInspector({
               <PanelSection title="约束来源">
                 <div
                   style={{
+                    display: 'flex',
+                    gap: 8,
                     padding: '8px 10px',
                     borderRadius: tokens.radiusSm,
                     border: `1px solid ${tokens.colorPrimaryBorder}`,
                     background: tokens.colorPrimaryBg,
                     fontSize: 12,
-                    color: tokens.colorTextSecondary,
+                    color: tokens.colorPrimaryActive,
                     lineHeight: 1.6
                   }}
                 >
-                  校验沿用元数据 constraints，表单层可追加 UI 级提示。
+                  <InfoCircleOutlined style={{ marginTop: 3, flex: 'none' }} />
+                  <span>
+                    校验沿用元数据 <code style={{ fontFamily: tokens.fontFamilyMono }}>constraints</code>，表单层可追加 UI 级提示。
+                  </span>
                 </div>
               </PanelSection>
             </div>

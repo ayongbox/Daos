@@ -4,7 +4,7 @@
  * + 规则句子 + 提示；取代旧的联动 Modal。
  */
 import { Button, Empty, Input, Segmented, Select, Switch, Tooltip } from 'antd';
-import { DeleteOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons';
 import type { FormField, LinkageRule, SchemaForm } from '@daos/metadata';
 import { ConditionRow, ConditionValueControl, PanelField } from '@daos/designer';
 import { tokens } from '@daos/ui';
@@ -164,13 +164,15 @@ export function FormLinkageTab({ form, fields, patchForm }: FormLinkageTabProps)
             {/* 条件组 */}
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <span style={{ fontSize: 12, color: tokens.colorTextSecondary }}>当以下条件</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: tokens.colorTextSecondary }}>
+                  条件组 <code style={{ fontFamily: tokens.fontFamilyMono, fontWeight: 400 }}>when[]</code>
+                </span>
                 <Segmented
                   size="small"
                   value={rule.logic}
                   options={[
-                    { label: '全部满足', value: 'AND' },
-                    { label: '任一满足', value: 'OR' }
+                    { label: 'AND', value: 'AND' },
+                    { label: 'OR', value: 'OR' }
                   ]}
                   onChange={(value) => patchRule(rule.id, (current) => ({ ...current, logic: value as 'AND' | 'OR' }))}
                 />
@@ -215,7 +217,13 @@ export function FormLinkageTab({ form, fields, patchForm }: FormLinkageTabProps)
                   </div>
                 ))}
               </div>
-              <Button type="link" size="small" icon={<PlusOutlined />} style={{ paddingLeft: 0 }} onClick={() => addCondition(rule)}>
+              <Button
+                block
+                size="small"
+                icon={<PlusOutlined />}
+                style={{ height: 28, fontSize: 12, borderRadius: tokens.radiusSm }}
+                onClick={() => addCondition(rule)}
+              >
                 添加条件
               </Button>
             </div>
@@ -260,10 +268,10 @@ export function FormLinkageTab({ form, fields, patchForm }: FormLinkageTabProps)
                         }))
                       }
                       style={{
-                        height: 26,
-                        padding: '0 10px',
-                        borderRadius: 13,
-                        fontSize: 12,
+                        height: 28,
+                        padding: '0 12px',
+                        borderRadius: 14,
+                        fontSize: 13,
                         border: `1px solid ${active ? tokens.colorPrimary : tokens.colorBorder}`,
                         background: active ? tokens.colorPrimaryBg : tokens.colorBgContainer,
                         color: active ? tokens.colorPrimary : tokens.colorTextSecondary
@@ -276,11 +284,11 @@ export function FormLinkageTab({ form, fields, patchForm }: FormLinkageTabProps)
                 {!LINKAGE_ACTION_CHIPS.some((chip) => chip.value === action.action) ? (
                   <span
                     style={{
-                      height: 26,
-                      lineHeight: '26px',
-                      padding: '0 10px',
-                      borderRadius: 13,
-                      fontSize: 12,
+                      height: 28,
+                      lineHeight: '28px',
+                      padding: '0 12px',
+                      borderRadius: 14,
+                      fontSize: 13,
                       border: `1px solid ${tokens.colorPrimary}`,
                       background: tokens.colorPrimaryBg,
                       color: tokens.colorPrimary
@@ -310,8 +318,18 @@ export function FormLinkageTab({ form, fields, patchForm }: FormLinkageTabProps)
             </div>
 
             {/* 规则句子 */}
-            <div style={{ fontSize: 12, color: tokens.colorTextSecondary, lineHeight: 1.6 }}>
-              <code style={{ fontFamily: tokens.fontFamilyMono, color: tokens.colorTextTertiary }}>
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: tokens.radiusSm,
+                border: `1px solid ${tokens.colorBorder}`,
+                background: tokens.colorFillTertiary,
+                fontSize: 13,
+                color: tokens.colorTextPrimary,
+                lineHeight: 1.6
+              }}
+            >
+              <code style={{ fontFamily: tokens.fontFamilyMono, fontSize: 12, color: tokens.colorTextSecondary }}>
                 when{' '}
                 {rule.when
                   .map((cond) => {
@@ -320,7 +338,7 @@ export function FormLinkageTab({ form, fields, patchForm }: FormLinkageTabProps)
                   })
                   .join(rule.logic === 'OR' ? ' 或 ' : ' 且 ')}
               </code>
-              {` → ${actionLabel(action.action)}`}
+              <span style={{ color: tokens.colorPrimary, fontWeight: 600 }}>{` → ${actionLabel(action.action)}`}</span>
               「{targetField?.label ?? action.targetFieldIds[0] ?? '未选择字段'}」
             </div>
           </div>
@@ -344,7 +362,7 @@ export function FormLinkageTab({ form, fields, patchForm }: FormLinkageTabProps)
           lineHeight: 1.6
         }}
       >
-        <span style={{ color: tokens.colorWarning, flex: 'none' }}>⚠</span>
+        <WarningOutlined style={{ color: tokens.colorWarning, flex: 'none', marginTop: 3 }} />
         联动动作只覆盖表单层表现：必填与只读的元数据基线不会被放宽。
       </div>
     </div>
