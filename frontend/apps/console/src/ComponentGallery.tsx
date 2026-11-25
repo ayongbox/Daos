@@ -1,5 +1,30 @@
 import { useState, type ReactNode } from 'react';
-import { App as AntApp, Button, Card, Divider, Input, Space, Tag, Timeline, Typography } from 'antd';
+import {
+  App as AntApp,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  DatePicker,
+  Divider,
+  Form,
+  Input,
+  Modal,
+  Pagination,
+  Radio,
+  Select,
+  Segmented,
+  Space,
+  Switch,
+  Table,
+  Tabs,
+  Tag,
+  Timeline,
+  Tooltip,
+  Typography,
+  Upload
+} from 'antd';
+import { SearchOutlined, UploadOutlined } from '@ant-design/icons';
 import type { ConditionOperator } from '@daos/metadata';
 import {
   CanvasItemShell,
@@ -65,13 +90,18 @@ function SectionTitle({ title, description }: { title: string; description?: str
 }
 
 /** 组件登记卡：名称 + 用途 + 预览区。 */
-function ComponentEntry({ name, usage, children }: { name: string; usage: string; children: ReactNode }) {
+function ComponentEntry({ name, usage, token, children }: { name: string; usage: string; token?: string; children: ReactNode }) {
   return (
     <Card styles={{ body: { padding: 16 } }}>
-      <Space size={8} style={{ marginBottom: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <Typography.Text strong>{name}</Typography.Text>
         <Tag style={{ marginInlineEnd: 0 }}>{usage}</Tag>
-      </Space>
+        {token ? (
+          <span style={{ marginLeft: 'auto', fontSize: tokens.fontSizeSm, color: tokens.colorTextTertiary, fontFamily: tokens.fontFamilyMono }}>
+            {token}
+          </span>
+        ) : null}
+      </div>
       <div
         style={{
           border: `1px dashed ${tokens.colorBorder}`,
@@ -118,6 +148,7 @@ export function ComponentGallery() {
   const { message } = AntApp.useApp();
   const [retryCount, setRetryCount] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [basicModalOpen, setBasicModalOpen] = useState(false);
   const [panelName, setPanelName] = useState('订单编号');
   const [panelWidth, setPanelWidth] = useState<number>(24);
   const [panelSort, setPanelSort] = useState<number | null>(0);
@@ -135,6 +166,256 @@ export function ComponentGallery() {
         <Typography.Text type="secondary">
           新增组件需先在本页登记，确认视觉一致后再进入业务开发；颜色与圆角只能取自设计令牌。
         </Typography.Text>
+      </div>
+
+      <div>
+        <SectionTitle
+          title="基础控件登记"
+          description="设计稿 D7 登记簿：每个视觉原语在此唯一对照；标注取自 tokens，颜色与圆角禁止写死。"
+        />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 16 }}>
+          <ComponentEntry name="Button" usage="操作按钮" token={`controlHeight ${tokens.controlHeight} · radiusSm ${tokens.radiusSm}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              <Space size={8} wrap>
+                <Button type="primary">主按钮</Button>
+                <Button>次按钮</Button>
+                <Button type="dashed">虚线按钮</Button>
+                <Button type="text">文字按钮</Button>
+                <Button type="link">链接按钮</Button>
+                <Button danger>危险</Button>
+                <Button disabled>禁用</Button>
+              </Space>
+              <Divider style={{ margin: '12px 0' }} />
+              <Space size={8} wrap>
+                <Button size="small" type="primary">小</Button>
+                <Button size="middle" type="primary">中</Button>
+                <Button size="large" type="primary">大</Button>
+              </Space>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Input" usage="文本输入" token={`radiusSm ${tokens.radiusSm} · colorBorder ${tokens.colorBorder}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Input placeholder="默认" allowClear />
+              <Input placeholder="带前缀图标" prefix={<SearchOutlined />} />
+              <Input status="error" placeholder="错误态" defaultValue="错误值" />
+              <Input placeholder="禁用" disabled />
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Select" usage="下拉选择" token={`colorBorder ${tokens.colorBorder} · colorPrimaryBg ${tokens.colorPrimaryBg}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Select
+                defaultValue="all"
+                style={{ width: '100%' }}
+                options={[
+                  { value: 'all', label: '全部部门' },
+                  { value: 'purchase', label: '采购部' },
+                  { value: 'finance', label: '财务部' }
+                ]}
+              />
+              <Select
+                placeholder="禁用"
+                disabled
+                style={{ width: '100%' }}
+                options={[{ value: 'x', label: '不可选' }]}
+              />
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Checkbox / Switch" usage="勾选项与开关" token={`radiusSm ${tokens.radiusSm} · colorPrimary ${tokens.colorPrimary}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <Space size={16} wrap>
+                <Checkbox>未选</Checkbox>
+                <Checkbox defaultChecked>已选</Checkbox>
+                <Checkbox disabled>禁用</Checkbox>
+                <Checkbox disabled defaultChecked>禁用已选</Checkbox>
+              </Space>
+              <Space size={16} wrap>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Switch size="small" />关</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Switch size="small" defaultChecked />开</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Switch size="small" disabled />禁用</span>
+              </Space>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Radio" usage="单选项" token={`colorPrimary ${tokens.colorPrimary}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              <Space size={16} wrap>
+                <Radio>未选</Radio>
+                <Radio defaultChecked>已选</Radio>
+                <Radio disabled>禁用</Radio>
+              </Space>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="DatePicker" usage="日期选择" token={`radiusSm ${tokens.radiusSm}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Space size={8} wrap>
+                <DatePicker placeholder="选择日期" />
+                <DatePicker.RangePicker />
+              </Space>
+              <DatePicker placeholder="禁用" disabled />
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Upload" usage="文件上传" token={`radiusMd ${tokens.radiusMd}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              <Upload.Dragger multiple beforeUpload={() => false} style={{ padding: 12 }}>
+                <p className="ant-upload-drag-icon">
+                  <UploadOutlined />
+                </p>
+                <p className="ant-upload-text">点击或拖拽文件到此区域上传</p>
+                <p className="ant-upload-hint" style={{ color: tokens.colorTextTertiary }}>演示模式：不实际上传</p>
+              </Upload.Dragger>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Table" usage="数据表格" token={`rowHeight 48 · colorBorder ${tokens.colorBorder}`}>
+            <div style={{ padding: 12, background: tokens.colorBgContainer }}>
+              <Table
+                size="small"
+                pagination={false}
+                rowKey="key"
+                dataSource={[
+                  { key: 1, name: '陈昊', dept: '采购部', status: '已发布' },
+                  { key: 2, name: '林嘉', dept: '财务部', status: '草稿' },
+                  { key: 3, name: '周颖', dept: '供应链部', status: '已发布' }
+                ]}
+                columns={[
+                  { title: '成员', dataIndex: 'name' },
+                  { title: '部门', dataIndex: 'dept' },
+                  {
+                    title: '状态',
+                    dataIndex: 'status',
+                    render: (value) => (
+                      <StatusTag tone={value === '已发布' ? 'success' : 'info'} dot>
+                        {value}
+                      </StatusTag>
+                    )
+                  }
+                ]}
+              />
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Pagination" usage="分页" token={`colorPrimary ${tokens.colorPrimary}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer, display: 'flex', justifyContent: 'flex-end' }}>
+              <Pagination defaultCurrent={2} total={128} showSizeChanger showQuickJumper />
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Tag / Badge" usage="标签与徽标" token={`radiusSm ${tokens.radiusSm}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <Space size={8} wrap>
+                <Tag>默认</Tag>
+                <Tag color="blue">蓝色</Tag>
+                <Tag color="green">绿色</Tag>
+                <Tag color="orange">橙色</Tag>
+                <Tag color="red">红色</Tag>
+              </Space>
+              <Space size={20} wrap>
+                <Badge count={5}><Button>消息</Button></Badge>
+                <Badge count={0} showZero><Button>通知</Button></Badge>
+                <Badge dot><Button>待办</Button></Badge>
+                <Badge count={999} overflowCount={99}><Button>超限</Button></Badge>
+              </Space>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Tabs" usage="标签页" token={`colorPrimary ${tokens.colorPrimary}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              <Tabs
+                defaultActiveKey="members"
+                items={[
+                  { key: 'members', label: '成员' },
+                  { key: 'departments', label: '部门' },
+                  { key: 'dictionaries', label: '字典' }
+                ]}
+              />
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Segmented" usage="分段控制器" token={`radiusSm ${tokens.radiusSm} · colorPrimaryBg ${tokens.colorPrimaryBg}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              <Segmented
+                defaultValue="all"
+                options={[
+                  { label: '全部', value: 'all' },
+                  { label: '页面', value: 'page' },
+                  { label: '数据表', value: 'table' },
+                  { label: '归档', value: 'archived', disabled: true }
+                ]}
+              />
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Tooltip" usage="文字提示" token={`dockBg ${tokens.colorDockBg} · fontSizeSm ${tokens.fontSizeSm}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              <Tooltip title="保存后立即生效">
+                <Button>hover 目标</Button>
+              </Tooltip>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Modal / Drawer" usage="弹层" token={`radiusLg ${tokens.radiusLg}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              <Space size={8} wrap>
+                <Button onClick={() => setBasicModalOpen(true)}>打开 Modal</Button>
+                <Button onClick={() => setDrawerOpen(true)}>打开 Drawer</Button>
+              </Space>
+              <Modal
+                title="Modal 示例"
+                open={basicModalOpen}
+                onOk={() => setBasicModalOpen(false)}
+                onCancel={() => setBasicModalOpen(false)}
+                okText="确定"
+                cancelText="取消"
+              >
+                <Typography.Text type="secondary">
+                  统一弹层：圆角 radiusLg {tokens.radiusLg}px，底部操作右对齐；抽屉见通用业务组件 DetailDrawer。
+                </Typography.Text>
+              </Modal>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Toast 全局提示" usage="消息反馈" token={`radiusMd ${tokens.radiusMd}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer }}>
+              <Space size={8} wrap>
+                <Button onClick={() => message.success('已保存配置')}>成功</Button>
+                <Button onClick={() => message.warning('存在未保存的修改')}>警告</Button>
+                <Button onClick={() => message.error('保存失败，请重试')}>错误</Button>
+                <Button onClick={() => message.info('这是一条普通提示')}>信息</Button>
+              </Space>
+            </div>
+          </ComponentEntry>
+
+          <ComponentEntry name="Form 校验" usage="表单校验" token={`colorError ${tokens.colorError} · radiusSm ${tokens.radiusSm}`}>
+            <div style={{ padding: 16, background: tokens.colorBgContainer, maxWidth: 360 }}>
+              <Form layout="vertical" onFinish={() => message.success('校验通过，已提交')}>
+                <Form.Item label="名称" name="name" rules={[{ required: true, message: '请输入名称' }]}>
+                  <Input placeholder="必填项示例" />
+                </Form.Item>
+                <Form.Item
+                  label="编码"
+                  name="code"
+                  rules={[
+                    { required: true, message: '请输入编码' },
+                    { pattern: /^[a-z][a-z0-9_]{0,31}$/, message: '小写字母开头，仅含小写字母/数字/下划线' }
+                  ]}
+                >
+                  <Input placeholder="必填 + 格式校验" />
+                </Form.Item>
+                <Form.Item style={{ marginBottom: 0 }}>
+                  <Space>
+                    <Button type="primary" htmlType="submit">提交</Button>
+                    <Button htmlType="reset">重置</Button>
+                  </Space>
+                </Form.Item>
+              </Form>
+            </div>
+          </ComponentEntry>
+        </div>
       </div>
 
       <div>
@@ -506,7 +787,9 @@ export function ComponentGallery() {
           <Swatch name="colorFillTertiary" value={tokens.colorFillTertiary} />
           <Swatch name="colorTextPrimary" value={tokens.colorTextPrimary} dark />
           <Swatch name="colorTextSecondary" value={tokens.colorTextSecondary} />
+          <Swatch name="colorTextSecondaryStrong" value={tokens.colorTextSecondaryStrong} />
           <Swatch name="colorTextTertiary" value={tokens.colorTextTertiary} />
+          <Swatch name="colorTextTertiaryStrong" value={tokens.colorTextTertiaryStrong} />
           <Swatch name="colorTextDisabled" value={tokens.colorTextDisabled} />
           <Swatch name="colorBorder" value={tokens.colorBorder} />
         </div>
