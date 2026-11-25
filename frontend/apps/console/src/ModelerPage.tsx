@@ -58,39 +58,30 @@ import { now } from './schemaFactory';
 
 /**
  * 全局导航树：顶部全局栏展示六个顶层模块，左侧应用导航展示完整分组树，两处联动切换。
+ * 「应用中心」不带左侧菜单，点击直接进入应用列表；应用级菜单全部收进「应用设计」分组。
  * 未开发的能力保留「规划中」占位，不提供点击行为。
  */
 const NAV_ITEMS: AppNavNode[] = [
-  {
-    key: 'app-center',
-    label: '应用中心',
-    children: [
-      { key: 'apps', label: '应用列表' },
-      { key: 'home', label: '工作台' },
-      { key: 'app-perm', label: '权限与成员' },
-      { key: 'admin-dictionaries', label: '数据字典' },
-      { key: 'webhooks', label: 'Webhook' },
-      { key: 'app-setting', label: '应用设置' }
-    ]
-  },
+  { key: 'apps', label: '应用中心' },
   {
     key: 'collaboration',
     label: '协作',
     children: [{ key: 'tasks', label: '我的任务' }]
   },
   {
-    key: 'data',
-    label: '数据管理',
-    children: [{ key: 'model', label: '数据建模' }]
-  },
-  {
     key: 'design',
     label: '应用设计',
     children: [
+      { key: 'home', label: '工作台' },
+      { key: 'model', label: '数据建模' },
       { key: 'form', label: '表单设计' },
       { key: 'view', label: '视图与报表' },
       { key: 'page', label: '页面' },
-      { key: 'components', label: '组件预览' }
+      { key: 'components', label: '组件预览' },
+      { key: 'app-perm', label: '权限与成员' },
+      { key: 'admin-dictionaries', label: '数据字典' },
+      { key: 'webhooks', label: 'Webhook' },
+      { key: 'app-setting', label: '应用设置' }
     ]
   },
   {

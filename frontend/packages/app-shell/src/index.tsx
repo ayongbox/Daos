@@ -168,6 +168,8 @@ export function AppShell({
   const activeTopKey = hasNav ? findTopKey(nav ?? [], selectedKey) : undefined;
   // 左侧栏只展示当前一级菜单下的子项；未命中时回退全量分组，避免侧边栏空白
   const visibleGroups = activeTopKey ? (nav ?? []).filter((group) => group.key === activeTopKey) : (nav ?? []);
+  // 顶层模块没有子项（如应用中心）时没有左侧菜单，不渲染侧边栏
+  const hasSider = visibleGroups.some((group) => group.children && group.children.length > 0);
 
   function selectNode(node: AppNavNode) {
     if (nodeDisabled(node)) return;
@@ -232,7 +234,7 @@ export function AppShell({
         {headerExtra}
       </Header>
       <Layout style={{ minHeight: 0 }}>
-        {hasNav ? (
+        {hasNav && hasSider ? (
           <Sider
             theme="light"
             width={tokens.siderWidth}
