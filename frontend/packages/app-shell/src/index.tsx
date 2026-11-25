@@ -271,7 +271,8 @@ export function AppShell({
                 height: tokens.toolbarHeight,
                 padding: '0 24px',
                 background: tokens.colorBgContainer,
-                borderBottom: `1px solid ${tokens.colorBorder}`
+                borderBottom: `1px solid ${tokens.colorBorder}`,
+                flex: 'none'
               }}
             >
               {toolbar}
