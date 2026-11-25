@@ -125,6 +125,7 @@ export interface SessionInfo {
   sessionId: string;
   tenantId: string;
   subjectId: string;
+  displayName: string;
   issuedAt: string;
   expiresAt: string;
 }
@@ -782,6 +783,7 @@ export interface ApiKeyView {
   scopes: string[];
   enabled: boolean;
   createdBy: string;
+  createdByName?: string;
   createdAt: string;
   lastUsedAt: string;
   revokedAt: string;
@@ -825,6 +827,57 @@ export interface AuditQuery {
   keyword?: string;
   current?: number;
   size?: number;
+}
+
+export interface TenantQuota {
+  edition: string;
+  tier: string;
+  extensions: string;
+  deployment: string;
+}
+
+/** 租户设置视图；租户标识创建后不可改。 */
+export interface TenantSettingsView {
+  tenantId: string;
+  name: string;
+  timezone: string;
+  language: string;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+  quota: TenantQuota;
+}
+
+export interface TenantSettingsCommand {
+  name: string;
+  timezone: string;
+  language: string;
+}
+
+/** 认证设置视图；Client Secret 只暴露是否已配置。 */
+export interface AuthSettingsView {
+  localPasswordEnabled: boolean;
+  oidcEnabled: boolean;
+  providerName: string;
+  issuerUrl: string;
+  clientId: string;
+  hasClientSecret: boolean;
+  callbackUrl: string;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface AuthSettingsCommand {
+  oidcEnabled: boolean;
+  providerName: string;
+  issuerUrl: string;
+  clientId: string;
+  clientSecret?: string;
+}
+
+export interface OidcTestResult {
+  ok: boolean;
+  message: string;
+  latencyMs: number;
 }
 
 export const api = {
@@ -1120,6 +1173,14 @@ export const api = {
     client.post<ApiKeySecretResponse>(`/api/admin/api-keys/${id}/rotate`),
   revokeApiKey: (id: string) =>
     client.post<ApiKeyView>(`/api/admin/api-keys/${id}/revoke`),
+  tenantSettings: () => client.get<TenantSettingsView>('/api/admin/tenant'),
+  saveTenantSettings: (body: TenantSettingsCommand) =>
+    client.put<TenantSettingsView>('/api/admin/tenant', body),
+  authSettings: () => client.get<AuthSettingsView>('/api/admin/auth-settings'),
+  saveAuthSettings: (body: AuthSettingsCommand) =>
+    client.put<AuthSettingsView>('/api/admin/auth-settings', body),
+  testOidcConnection: (issuerUrl: string) =>
+    client.post<OidcTestResult>('/api/admin/auth-settings/test', { issuerUrl }),
   queryAuditEvents: (query: AuditQuery) =>
     client.get<AuditPage>(`/api/admin/audit-events?${auditParams(query)}`),
   exportAuditEvents: (query: AuditQuery) =>

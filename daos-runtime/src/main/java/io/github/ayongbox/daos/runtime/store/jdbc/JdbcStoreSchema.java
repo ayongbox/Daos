@@ -277,6 +277,22 @@ public final class JdbcStoreSchema {
                   payload %s NOT NULL,
                   PRIMARY KEY (tenant_id, key_id)
                 )
+                """.formatted(largeText),
+                """
+                CREATE TABLE IF NOT EXISTS daos_tenant_setting (
+                  tenant_id VARCHAR(64) NOT NULL,
+                  updated_at VARCHAR(40) NOT NULL,
+                  payload %s NOT NULL,
+                  PRIMARY KEY (tenant_id)
+                )
+                """.formatted(largeText),
+                """
+                CREATE TABLE IF NOT EXISTS daos_auth_setting (
+                  tenant_id VARCHAR(64) NOT NULL,
+                  updated_at VARCHAR(40) NOT NULL,
+                  payload %s NOT NULL,
+                  PRIMARY KEY (tenant_id)
+                )
                 """.formatted(largeText));
     }
 }

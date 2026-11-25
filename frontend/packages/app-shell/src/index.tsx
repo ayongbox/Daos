@@ -166,6 +166,8 @@ export function AppShell({
 }: AppShellProps) {
   const hasNav = Boolean(nav && nav.length > 0);
   const activeTopKey = hasNav ? findTopKey(nav ?? [], selectedKey) : undefined;
+  // 左侧栏只展示当前一级菜单下的子项；未命中时回退全量分组，避免侧边栏空白
+  const visibleGroups = activeTopKey ? (nav ?? []).filter((group) => group.key === activeTopKey) : (nav ?? []);
 
   function selectNode(node: AppNavNode) {
     if (nodeDisabled(node)) return;
@@ -236,7 +238,7 @@ export function AppShell({
             width={tokens.siderWidth}
             style={{ borderRight: `1px solid ${tokens.colorBorder}`, overflow: 'auto', padding: '8px 0' }}
           >
-            {(nav ?? []).map((group) =>
+            {visibleGroups.map((group) =>
               group.children && group.children.length > 0 ? (
                 <div key={group.key} style={{ marginBottom: 4 }}>
                   <div
@@ -262,10 +264,9 @@ export function AppShell({
           {toolbar ? (
             <div
               style={{
-                height: tokens.toolbarHeight,
                 display: 'flex',
                 alignItems: 'center',
-                padding: '0 16px',
+                padding: '12px 16px',
                 background: tokens.colorBgContainer,
                 borderBottom: `1px solid ${tokens.colorBorder}`
               }}

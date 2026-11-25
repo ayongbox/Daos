@@ -2,6 +2,8 @@ package io.github.ayongbox.daos.web.admin;
 
 import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.daos.core.auth.Session;
+import io.github.ayongbox.daos.core.metadata.identity.OrgMember;
+import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.runtime.apikey.ApiKey;
 import io.github.ayongbox.daos.runtime.apikey.ApiKeyAdminService;
 
@@ -27,16 +29,38 @@ import static io.github.ayongbox.daos.web.admin.AdminSessions.session;
 public class ApiKeyAdminController {
 
     private final ApiKeyAdminService apiKeyAdminService;
+    private final IdentityStore identityStore;
 
-    public ApiKeyAdminController(ApiKeyAdminService apiKeyAdminService) {
+    public ApiKeyAdminController(ApiKeyAdminService apiKeyAdminService, IdentityStore identityStore) {
         this.apiKeyAdminService = Objects.requireNonNull(apiKeyAdminService);
+        this.identityStore = Objects.requireNonNull(identityStore);
+    }
+
+    /**
+     * 解析成员展示名：优先 displayName，其次 username，都缺失回退原成员 id。
+     */
+    private String resolveName(String tenantId, String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            return memberId == null ? "" : memberId;
+        }
+        return identityStore.findMember(tenantId, memberId)
+                .map(ApiKeyAdminController::displayNameOf)
+                .orElse(memberId);
+    }
+
+    private static String displayNameOf(OrgMember member) {
+        if (member.displayName() != null && !member.displayName().isBlank()) {
+            return member.displayName();
+        }
+        return member.username();
     }
 
     @GetMapping
     public R<List<ApiKeyView>> list(HttpServletRequest request) {
         Session session = session(request);
-        return R.ok(apiKeyAdminService.list(session.tenantId()).stream()
-                .map(ApiKeyView::of)
+        String tenantId = session.tenantId();
+        return R.ok(apiKeyAdminService.list(tenantId).stream()
+                .map(key -> ApiKeyView.of(key, resolveName(tenantId, key.createdBy())))
                 .toList());
     }
 
@@ -46,7 +70,9 @@ public class ApiKeyAdminController {
         Session session = session(request);
         ApiKeyAdminService.CreatedKey created = apiKeyAdminService.create(
                 session.tenantId(), operator(session), body.name(), body.scopes());
-        return R.ok(new SecretResponse(ApiKeyView.of(created.key()), created.secret()));
+        return R.ok(new SecretResponse(
+                ApiKeyView.of(created.key(), resolveName(session.tenantId(), created.key().createdBy())),
+                created.secret()));
     }
 
     @PostMapping("/{id}/rotate")
@@ -55,15 +81,17 @@ public class ApiKeyAdminController {
         Session session = session(request);
         ApiKeyAdminService.CreatedKey rotated = apiKeyAdminService.rotate(
                 session.tenantId(), operator(session), id);
-        return R.ok(new SecretResponse(ApiKeyView.of(rotated.key()), rotated.secret()));
+        return R.ok(new SecretResponse(
+                ApiKeyView.of(rotated.key(), resolveName(session.tenantId(), rotated.key().createdBy())),
+                rotated.secret()));
     }
 
     @PostMapping("/{id}/revoke")
     public R<ApiKeyView> revoke(
             @PathVariable String id, HttpServletRequest request) {
         Session session = session(request);
-        return R.ok(ApiKeyView.of(apiKeyAdminService.revoke(
-                session.tenantId(), operator(session), id)));
+        ApiKey revoked = apiKeyAdminService.revoke(session.tenantId(), operator(session), id);
+        return R.ok(ApiKeyView.of(revoked, resolveName(session.tenantId(), revoked.createdBy())));
     }
 
     public record CreateApiKeyRequest(String name, List<String> scopes) {
@@ -79,14 +107,15 @@ public class ApiKeyAdminController {
             List<String> scopes,
             boolean enabled,
             String createdBy,
+            String createdByName,
             String createdAt,
             String lastUsedAt,
             String revokedAt) {
 
-        static ApiKeyView of(ApiKey key) {
+        static ApiKeyView of(ApiKey key, String createdByName) {
             return new ApiKeyView(
                     key.id(), key.name(), key.prefix(), key.scopes(), key.enabled(),
-                    key.createdBy(), key.createdAt(), key.lastUsedAt(), key.revokedAt());
+                    key.createdBy(), createdByName, key.createdAt(), key.lastUsedAt(), key.revokedAt());
         }
     }
 }

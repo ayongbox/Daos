@@ -38,6 +38,7 @@ function Console() {
   const [auth, setAuth] = useState<AuthState>(() =>
     tokenStore.get() ? 'checking' : 'anonymous'
   );
+  const [displayName, setDisplayName] = useState<string>();
 
   useEffect(() => {
     const expire = () => {
@@ -53,8 +54,11 @@ function Console() {
     let cancelled = false;
     api
       .me()
-      .then(() => {
-        if (!cancelled) setAuth('authenticated');
+      .then((info) => {
+        if (!cancelled) {
+          setDisplayName(info.displayName);
+          setAuth('authenticated');
+        }
       })
       .catch(() => {
         if (cancelled) return;
@@ -73,6 +77,7 @@ function Console() {
       // 会话可能已过期，本地令牌仍需清除
     } finally {
       tokenStore.clear();
+      setDisplayName(undefined);
       setAuth('anonymous');
     }
   };
@@ -84,7 +89,7 @@ function Console() {
           {auth === 'checking' ? (
             loadingShell()
           ) : auth === 'authenticated' ? (
-            <ModelerPage onLogout={logout} />
+            <ModelerPage onLogout={logout} displayName={displayName} />
           ) : (
             <LoginPage onLoggedIn={() => setAuth('authenticated')} />
           )}

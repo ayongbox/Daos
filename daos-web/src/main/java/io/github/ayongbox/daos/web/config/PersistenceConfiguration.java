@@ -15,6 +15,7 @@ import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAccountStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcApiKeyStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcApprovalStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAuthSettingsStore;
 import io.github.ayongbox.daos.runtime.exec.DataAccessFacade;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAuditStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcDictionaryStore;
@@ -26,6 +27,7 @@ import io.github.ayongbox.daos.runtime.store.jdbc.JdbcReleaseTaskStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcSessionStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcSnapshotStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcStoreSchema;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcTenantSettingsStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcWebhookStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JsonCodec;
 
@@ -126,6 +128,20 @@ public class PersistenceConfiguration {
     @DependsOn("jdbcStoreSchema")
     public JdbcApiKeyStore apiKeyStore(JdbcTemplate jdbcTemplate, JsonCodec jsonCodec) {
         return new JdbcApiKeyStore(jdbcTemplate, jsonCodec);
+    }
+
+    @Bean
+    @DependsOn("jdbcStoreSchema")
+    public JdbcTenantSettingsStore tenantSettingsStore(
+            JdbcTemplate jdbcTemplate, JsonCodec jsonCodec) {
+        return new JdbcTenantSettingsStore(jdbcTemplate, jsonCodec);
+    }
+
+    @Bean
+    @DependsOn("jdbcStoreSchema")
+    public JdbcAuthSettingsStore authSettingsStore(
+            JdbcTemplate jdbcTemplate, JsonCodec jsonCodec) {
+        return new JdbcAuthSettingsStore(jdbcTemplate, jsonCodec);
     }
 
     @Bean

@@ -11,12 +11,13 @@ public record SessionView(
         String sessionId,
         String tenantId,
         String subjectId,
+        String displayName,
         Instant issuedAt,
         Instant expiresAt) {
 
-    public static SessionView of(Session session) {
+    public static SessionView of(Session session, String displayName) {
         return new SessionView(
                 session.sessionId(), session.tenantId(), session.subjectId(),
-                session.issuedAt(), session.expiresAt());
+                displayName, session.issuedAt(), session.expiresAt());
     }
 }

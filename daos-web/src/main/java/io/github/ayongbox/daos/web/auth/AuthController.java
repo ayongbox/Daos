@@ -2,9 +2,12 @@ package io.github.ayongbox.daos.web.auth;
 
 import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.daos.core.auth.Session;
+import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationException;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationService;
 import io.github.ayongbox.daos.web.support.BearerTokens;
+
+import java.util.Objects;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,9 +24,27 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthenticationService authenticationService;
+    private final IdentityStore identityStore;
 
-    public AuthController(AuthenticationService authenticationService) {
-        this.authenticationService = authenticationService;
+    public AuthController(AuthenticationService authenticationService, IdentityStore identityStore) {
+        this.authenticationService = Objects.requireNonNull(authenticationService);
+        this.identityStore = Objects.requireNonNull(identityStore);
+    }
+
+    /** 当前成员展示名：优先 displayName，其次 username，都缺失回退 username。 */
+    private String resolveDisplayName(Session session) {
+        String memberId = session.memberId();
+        if (memberId == null || memberId.isBlank()) {
+            return session.username();
+        }
+        return identityStore.findMember(session.tenantId(), memberId)
+                .map(member -> {
+                    if (member.displayName() != null && !member.displayName().isBlank()) {
+                        return member.displayName();
+                    }
+                    return member.username();
+                })
+                .orElse(session.username());
     }
 
     @PostMapping("/login")
@@ -54,7 +75,7 @@ public class AuthController {
         if (session == null) {
             throw new AuthenticationException("未登录或会话已过期");
         }
-        return R.ok(SessionView.of(session));
+        return R.ok(SessionView.of(session, resolveDisplayName(session)));
     }
 
     private static void requireText(String value, String name) {

@@ -8,6 +8,7 @@ import io.github.ayongbox.daos.runtime.auth.AuthenticationService;
 import io.github.ayongbox.daos.runtime.auth.InMemoryAccountStore;
 import io.github.ayongbox.daos.runtime.auth.InMemorySessionStore;
 import io.github.ayongbox.daos.runtime.auth.Pbkdf2PasswordHasher;
+import io.github.ayongbox.daos.runtime.identity.InMemoryIdentityStore;
 import io.github.ayongbox.daos.web.auth.AuthController;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
 import io.github.ayongbox.daos.web.support.ApiExceptionHandler;
@@ -41,7 +42,7 @@ class AuthControllerTest {
                 accountStore, new InMemorySessionStore(), hasher,
                 new AuditLog(new InMemoryAuditStore()));
 
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(service))
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(service, new InMemoryIdentityStore(null, null, null, null)))
                 .addInterceptors(new SessionAuthInterceptor(service, objectMapper))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
@@ -55,7 +56,8 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.tenantId").value(TENANT))
-                .andExpect(jsonPath("$.data.subjectId").value("acc-1"));
+                .andExpect(jsonPath("$.data.subjectId").value("acc-1"))
+                .andExpect(jsonPath("$.data.displayName").value("alice"));
     }
 
     @Test

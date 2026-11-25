@@ -66,7 +66,7 @@ class AdminApiTest {
         mvc = MockMvcBuilders.standaloneSetup(
                         new AdminDepartmentController(identityAdminService, queryService),
                         new AdminMemberController(identityAdminService, queryService),
-                        new AuthController(authenticationService))
+                        new AuthController(authenticationService, identityStore))
                 .addInterceptors(new SessionAuthInterceptor(authenticationService, objectMapper))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();

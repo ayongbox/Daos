@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   App as AntApp,
+  Avatar,
   Button,
   Card,
   Divider,
@@ -18,7 +19,7 @@ import {
   Tooltip,
   Typography
 } from 'antd';
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { LogoutOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { DetailDrawer, EmptyState, ModalForm, SkeletonCard, codeRules, requiredRule, tokens } from '@daos/ui';
 import { AppShell, type AppNavNode } from '@daos/app-shell';
@@ -48,10 +49,11 @@ import {
 } from './api';
 import { AdminAudit } from './AdminAudit';
 import { AdminApiKeys } from './AdminApiKeys';
+import { AdminAuth } from './AdminAuth';
 import { AdminDepartments } from './AdminDepartments';
 import { AdminDictionaries } from './AdminDictionaries';
 import { AdminMembers } from './AdminMembers';
-import { AdminPending } from './AdminPending';
+import { AdminTenant } from './AdminTenant';
 import { AdminWebhooks } from './AdminWebhooks';
 import {
   AppCenter,
@@ -111,7 +113,8 @@ const NAV_ITEMS: AppNavNode[] = [
     children: [
       { key: 'form', label: '表单设计' },
       { key: 'view', label: '视图与报表' },
-      { key: 'page', label: '页面' }
+      { key: 'page', label: '页面' },
+      { key: 'components', label: '组件预览' }
     ]
   },
   {
@@ -136,8 +139,7 @@ const NAV_ITEMS: AppNavNode[] = [
       { key: 'admin-tenant', label: '租户设置' },
       { key: 'admin-auth', label: '认证设置' },
       { key: 'admin-api-keys', label: '开放 API' },
-      { key: 'admin-audit', label: '审计日志' },
-      { key: 'components', label: '组件预览' }
+      { key: 'admin-audit', label: '审计日志' }
     ]
   }
 ];
@@ -270,8 +272,7 @@ interface RelationFormValues {
   targetFieldId?: string;
 }
 
-
-export function ModelerPage({ onLogout }: { onLogout: () => void }) {
+export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; displayName?: string }) {
   const { message, modal } = AntApp.useApp();
   const [apps, setApps] = useState<AppSummary[]>([]);
   const [appsLoading, setAppsLoading] = useState(true);
@@ -948,11 +949,6 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
     }
   ];
 
-  const appOptions = [
-    { value: 'gallery', label: '应用列表' },
-    ...apps.map((app) => ({ value: app.id, label: app.displayName }))
-  ];
-
   // 管理后台已并入「平台管理」模块；进入模块只切换内容，草稿状态保持不变
   const nav: AppNavNode[] = NAV_ITEMS.map((group) => ({
     ...group,
@@ -1020,21 +1016,33 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
               </Button>
             </>
           ) : null}
-          {apps.length > 0 ? (
-            <Select
-              variant="borderless"
-              value={appId ?? 'gallery'}
-              options={appOptions}
-              style={{ width: 180 }}
-              onChange={(value) => switchApp(value === 'gallery' ? null : value)}
-            />
-          ) : (
-            <Typography.Text type="secondary">控制台</Typography.Text>
-          )}
-          <Divider type="vertical" style={{ margin: 0 }} />
-          <Button type="text" onClick={onLogout}>
-            退出
-          </Button>
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: [
+                { key: 'name', label: displayName || '用户', disabled: true },
+                { type: 'divider' },
+                { key: 'logout', label: '退出登录', icon: <LogoutOutlined /> }
+              ],
+              onClick: ({ key }) => {
+                if (key === 'logout') onLogout();
+              }
+            }}
+          >
+            <Avatar
+              size={28}
+              style={{
+                cursor: 'pointer',
+                background: tokens.colorPrimaryBg,
+                color: tokens.colorPrimary,
+                fontSize: 13,
+                fontWeight: 500
+              }}
+            >
+              {(displayName || '?').trim().charAt(0).toUpperCase()}
+            </Avatar>
+          </Dropdown>
         </Space>
       }
       toolbar={
@@ -1117,15 +1125,9 @@ export function ModelerPage({ onLogout }: { onLogout: () => void }) {
           ) : selectedKey === 'admin-departments' ? (
             <AdminDepartments />
           ) : selectedKey === 'admin-tenant' ? (
-            <AdminPending
-              title="租户设置"
-              description="租户基础信息、配额档位与状态，将在 P6-c 接入。"
-            />
+            <AdminTenant />
           ) : selectedKey === 'admin-auth' ? (
-            <AdminPending
-              title="认证设置"
-              description="密码策略、登录方式与会话时长，将在 P6-c 接入。"
-            />
+            <AdminAuth />
           ) : selectedKey === 'admin-api-keys' ? (
             <AdminApiKeys />
           ) : selectedKey === 'admin-audit' ? (

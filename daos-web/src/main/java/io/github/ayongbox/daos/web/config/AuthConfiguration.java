@@ -26,8 +26,12 @@ import io.github.ayongbox.daos.runtime.identity.PermissionContextFactory;
 import io.github.ayongbox.daos.runtime.identity.SessionPermissionService;
 import io.github.ayongbox.daos.runtime.permission.PermissionAdminService;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcApiKeyStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAuthSettingsStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcTenantSettingsStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcWebhookStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JsonCodec;
+import io.github.ayongbox.daos.runtime.tenant.AuthSettingsService;
+import io.github.ayongbox.daos.runtime.tenant.TenantSettingsService;
 import io.github.ayongbox.daos.runtime.webhook.WebhookAdminService;
 import io.github.ayongbox.daos.runtime.webhook.WebhookDispatcher;
 import io.github.ayongbox.baseon.core.secure.PermissionChecker;
@@ -157,6 +161,18 @@ public class AuthConfiguration {
     public ApiKeyAdminService apiKeyAdminService(
             JdbcApiKeyStore apiKeyStore, AuditLog auditLog) {
         return new ApiKeyAdminService(apiKeyStore, auditLog, Clock.systemUTC());
+    }
+
+    @Bean
+    public TenantSettingsService tenantSettingsService(
+            JdbcTenantSettingsStore tenantSettingsStore, AuditLog auditLog) {
+        return new TenantSettingsService(tenantSettingsStore, auditLog, Clock.systemUTC());
+    }
+
+    @Bean
+    public AuthSettingsService authSettingsService(
+            JdbcAuthSettingsStore authSettingsStore, AuditLog auditLog) {
+        return new AuthSettingsService(authSettingsStore, auditLog, Clock.systemUTC());
     }
 
     @Bean

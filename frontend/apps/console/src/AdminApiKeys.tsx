@@ -153,11 +153,11 @@ export function AdminApiKeys() {
     },
     {
       title: '创建人',
-      dataIndex: 'createdBy',
+      dataIndex: 'createdByName',
       width: 160,
       render: (_, key) => (
-        <Typography.Text className="mono" type="secondary" style={{ fontSize: tokens.fontSizeSm }}>
-          {key.createdBy}
+        <Typography.Text type="secondary" style={{ fontSize: tokens.fontSizeSm }}>
+          {key.createdByName || key.createdBy}
         </Typography.Text>
       )
     },
