@@ -503,7 +503,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
         openSection(key as NavKey);
       }}
       headerExtra={
-        <Space size={12}>
+        <Space size={12} align="center">
           {selectedKey === 'apps' ? (
             <>
               {/* 设计稿 .searchtrig：216×32、fill 底、⌘K 键帽靠右 */}
@@ -525,6 +525,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
                     fontFamily: 'inherit',
                     display: 'inline-flex',
                     alignItems: 'center',
+                    verticalAlign: 'middle',
                     gap: 8,
                     cursor: 'pointer',
                     ...({
