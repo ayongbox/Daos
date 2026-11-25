@@ -46,6 +46,14 @@ export const tokens = {
   colorDockText: '#F3F4F6',
   colorDockTextSecondary: '#8E97A6',
   colorDockTextTertiary: '#9CA3AF',
+  colorDockKeyword: '#60A5FA',
+  // ERD 画布（数据建模设计器）深色画布色板：#111827 灰阶序列仅换明度，画布暗、物件亮。
+  colorCanvasBg: '#181C23',
+  colorCanvasLine: '#C9D0DA',
+  colorCanvasLabelBg: '#232937',
+  colorCanvasLabelBorder: '#3D4657',
+  colorCanvasElevated: '#333B47',
+  colorCanvasElevatedBorder: '#4B5566',
   radiusSm: 6,
   radiusMd: 8,
   radiusLg: 12,
@@ -60,7 +68,10 @@ export const tokens = {
   siderWidth: 240,
   fontFamily: '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
   fontFamilyMono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
-  shadowSecondary: '0 2px 8px rgba(31,35,41,0.08)'
+  shadowSecondary: '0 2px 8px rgba(31,35,41,0.08)',
+  // 深色画布上的浮起阴影：深底用纯黑透明，保持「画布暗下去、物件亮起来」的明度关系。
+  shadowDark: '0 2px 8px rgba(0,0,0,0.35)',
+  shadowDarkHover: '0 4px 16px rgba(0,0,0,0.45)'
 } as const;
 
 export type UiSize = 'small' | 'middle' | 'large';
