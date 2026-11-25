@@ -3,18 +3,21 @@ package io.github.ayongbox.daos.test;
 import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.core.ir.PermissionContext;
 import io.github.ayongbox.daos.core.metadata.app.SchemaApp;
+import io.github.ayongbox.daos.core.metadata.businessdomain.BusinessDomain;
 import io.github.ayongbox.daos.core.metadata.common.ActionType;
 import io.github.ayongbox.daos.core.metadata.common.ResourceType;
 import io.github.ayongbox.daos.core.metadata.identity.MemberStatus;
 import io.github.ayongbox.daos.core.metadata.identity.OrgMember;
 import io.github.ayongbox.daos.core.metadata.permission.ResourceRef;
 import io.github.ayongbox.daos.runtime.app.AppService;
+import io.github.ayongbox.daos.runtime.businessdomain.InMemoryBusinessDomainStore;
 import io.github.ayongbox.daos.runtime.identity.ContextPermissionChecker;
 import io.github.ayongbox.daos.runtime.identity.InMemoryIdentityStore;
 import io.github.ayongbox.daos.runtime.identity.PermissionContextFactory;
 import io.github.ayongbox.daos.runtime.identity.SessionPermissionService;
 import io.github.ayongbox.daos.runtime.store.InMemoryMetadataStore;
 import io.github.ayongbox.daos.runtime.store.InMemorySnapshotStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JsonCodec;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -37,6 +41,7 @@ class AppServiceTest {
     private InMemoryMetadataStore metadataStore;
     private InMemoryIdentityStore identityStore;
     private InMemorySnapshotStore snapshotStore;
+    private InMemoryBusinessDomainStore domainStore;
     private AppService appService;
     private SessionPermissionService permissionService;
     private Session session;
@@ -50,7 +55,8 @@ class AppServiceTest {
                 MemberStatus.ACTIVE, Map.of(), "test", Instant.now(CLOCK).toString(),
                 "test", Instant.now(CLOCK).toString(), false, 1));
         snapshotStore = new InMemorySnapshotStore();
-        appService = new AppService(metadataStore, identityStore, snapshotStore, CLOCK);
+        domainStore = new InMemoryBusinessDomainStore();
+        appService = new AppService(metadataStore, identityStore, snapshotStore, domainStore, CLOCK);
         permissionService = new SessionPermissionService(
                 snapshotStore, metadataStore, new PermissionContextFactory(identityStore));
         session = new Session(
@@ -136,5 +142,66 @@ class AppServiceTest {
         assertTrue(app.code().startsWith("app_"));
         assertEquals(30, app.code().length());
         assertEquals("grid", app.icon());
+    }
+
+    @Test
+    void createValidatesBusinessDomain() {
+        domainStore.save(domain("supply", "采购与供应链"));
+
+        SchemaApp app = appService.create(
+                "tenant-1", "member-1", "alice", "crm", "客户管理", null, null, "supply");
+        assertEquals("supply", app.domain());
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> appService
+                .create("tenant-1", "member-1", "alice", "crm2", "客户管理2", null, null, "ghost"));
+        assertTrue(error.getMessage().contains("业务域不存在"));
+
+        SchemaApp blank = appService.create(
+                "tenant-1", "member-1", "alice", "crm3", "客户管理3", null, null, "");
+        assertNull(blank.domain());
+    }
+
+    @Test
+    void settingsDomainFollowsThreeState() {
+        domainStore.save(domain("supply", "采购与供应链"));
+        domainStore.save(domain("customer", "客户与服务"));
+        SchemaApp app = appService.create(
+                "tenant-1", "member-1", "alice", "crm", "客户管理", null, null, "supply");
+
+        // null：保持不变。
+        SchemaApp unchanged = appService.updateSettings("tenant-1", app.id(), "alice",
+                new AppService.SettingsCommand(null, null, null, null, null, null, null));
+        assertEquals("supply", unchanged.domain());
+
+        // 空串：清空为「未分类」。
+        SchemaApp cleared = appService.updateSettings("tenant-1", app.id(), "alice",
+                new AppService.SettingsCommand(null, null, null, null, null, null, ""));
+        assertNull(cleared.domain());
+
+        // 非空：设置受管域。
+        SchemaApp set = appService.updateSettings("tenant-1", app.id(), "alice",
+                new AppService.SettingsCommand(null, null, null, null, null, null, "customer"));
+        assertEquals("customer", set.domain());
+
+        // 未受管域：拒绝。
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> appService.updateSettings("tenant-1", app.id(), "alice",
+                        new AppService.SettingsCommand(null, null, null, null, null, null, "ghost")));
+        assertTrue(error.getMessage().contains("业务域不存在"));
+    }
+
+    @Test
+    void settingsCommandJsonKeepsNullAndBlankDistinct() {
+        JsonCodec codec = new JsonCodec();
+
+        assertNull(codec.read("{}", AppService.SettingsCommand.class).domain());
+        assertNull(codec.read("{\"domain\":null}", AppService.SettingsCommand.class).domain());
+        assertEquals("", codec.read("{\"domain\":\"\"}", AppService.SettingsCommand.class).domain());
+        assertEquals("supply", codec.read("{\"domain\":\"supply\"}", AppService.SettingsCommand.class).domain());
+    }
+
+    private static BusinessDomain domain(String code, String name) {
+        String now = Instant.now(CLOCK).toString();
+        return new BusinessDomain("tenant-1", code, name, 0, "alice", now, "alice", now, false, 1);
     }
 }

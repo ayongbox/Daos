@@ -15,6 +15,7 @@ import io.github.ayongbox.daos.runtime.approval.ApprovalRecordWriter;
 import io.github.ayongbox.daos.runtime.approval.ApprovalService;
 import io.github.ayongbox.daos.runtime.attachment.RecordAttachmentService;
 import io.github.ayongbox.daos.runtime.audit.AuditLog;
+import io.github.ayongbox.daos.runtime.businessdomain.InMemoryBusinessDomainStore;
 import io.github.ayongbox.daos.runtime.engine.ReleaseExecutionService;
 import io.github.ayongbox.daos.runtime.engine.ReleasePreflightService;
 import io.github.ayongbox.daos.runtime.engine.SchemaEvolutionService;
@@ -192,6 +193,7 @@ class P4DemoSeedServiceTest {
 
         private final InMemoryMetadataStore metadataStore = new InMemoryMetadataStore();
         private final InMemorySnapshotStore snapshotStore = new InMemorySnapshotStore();
+        private final InMemoryBusinessDomainStore domainStore = new InMemoryBusinessDomainStore();
         private final InMemoryIdentityStore identityStore;
         private final DataAccessFacade dataAccess;
         private final DataQueryService queryService;
@@ -212,7 +214,7 @@ class P4DemoSeedServiceTest {
             identityStore = new InMemoryIdentityStore(null,
                     twoMembers ? List.of(member("m1"), member("m2")) : List.of(member("m1")),
                     List.of(), List.of());
-            appService = new AppService(metadataStore, identityStore, snapshotStore, CLOCK);
+            appService = new AppService(metadataStore, identityStore, snapshotStore, domainStore, CLOCK);
             PermissionContextFactory contextFactory = new PermissionContextFactory(identityStore);
             permissionService = new SessionPermissionService(snapshotStore, metadataStore, contextFactory);
             queryService = new DataQueryService(snapshotStore, dataAccess, dialect, AuditLog.noop());
@@ -242,7 +244,8 @@ class P4DemoSeedServiceTest {
             attachmentService = new RecordAttachmentService(
                     new JdbcAttachmentStore(new JdbcTemplate(dataSource), codec), fileService, queryService);
             seed = new P4DemoSeedService(
-                    appService, metadataStore, identityStore, snapshotStore, preflightService, executionService,
+                    appService, metadataStore, identityStore, snapshotStore, domainStore,
+                    preflightService, executionService,
                     writeService, queryService, permissionService, approvalService, attachmentService,
                     dataAccess, dialect, CLOCK, Duration.ofSeconds(5));
         }

@@ -18,7 +18,7 @@ import {
   tokens
 } from '@daos/ui';
 import dayjs from 'dayjs';
-import type { AppSummary } from './api';
+import { api, type AppSummary, type BusinessDomainView } from './api';
 import { AppIcon } from './appIcons';
 
 const MONO = tokens.fontFamilyMono;
@@ -563,14 +563,11 @@ function AppCard({
 
 const GRID_CLASS = 'daos-appgrid';
 
-/** 业务域展示名：数据里存域键，画廊按设计稿文案分组；未知域按原值展示。 */
-const DOMAIN_ORDER: { key: string; label: string }[] = [
-  { key: 'supply', label: '采购与供应链' },
-  { key: 'customer', label: '客户与服务' },
-  { key: 'org', label: '组织与财务' }
-];
-
-function domainGroups(apps: AppSummary[]): { key: string; label: string; apps: AppSummary[] }[] {
+/** 业务域分组：受管域按业务域管理页排序（sort→code），未知域按拼音序，未分类殿后。 */
+function domainGroups(
+  apps: AppSummary[],
+  domains: BusinessDomainView[]
+): { key: string; label: string; apps: AppSummary[] }[] {
   const buckets = new Map<string, AppSummary[]>();
   for (const app of apps) {
     const key = app.domain?.trim() || '__none__';
@@ -578,19 +575,18 @@ function domainGroups(apps: AppSummary[]): { key: string; label: string; apps: A
     bucket.push(app);
     buckets.set(key, bucket);
   }
-  const known = DOMAIN_ORDER.filter((domain) => buckets.has(domain.key)).map((domain) => ({
-    key: domain.key,
-    label: domain.label,
-    apps: buckets.get(domain.key)!
-  }));
+  const managed = [...domains]
+    .sort((left, right) => left.sortOrder - right.sortOrder || left.code.localeCompare(right.code))
+    .filter((domain) => buckets.has(domain.code))
+    .map((domain) => ({ key: domain.code, label: domain.name, apps: buckets.get(domain.code)! }));
   const extras = [...buckets.keys()]
-    .filter((key) => key !== '__none__' && !DOMAIN_ORDER.some((domain) => domain.key === key))
+    .filter((key) => key !== '__none__' && !domains.some((domain) => domain.code === key))
     .sort((left, right) => left.localeCompare(right, 'zh-Hans-CN'))
     .map((key) => ({ key, label: key, apps: buckets.get(key)! }));
   const uncategorized = buckets.get('__none__');
   return uncategorized
-    ? [...known, ...extras, { key: '__none__', label: '未分类', apps: uncategorized }]
-    : [...known, ...extras];
+    ? [...managed, ...extras, { key: '__none__', label: '未分类', apps: uncategorized }]
+    : [...managed, ...extras];
 }
 
 function AppGrid({
@@ -681,6 +677,14 @@ export function AppCenter({
   onDelete: (appId: string) => void;
   onRestore: (appId: string) => void;
 }) {
+  const [domains, setDomains] = useState<BusinessDomainView[]>([]);
+  useEffect(() => {
+    api
+      .listBusinessDomains()
+      .then((list) => setDomains(list.filter((item) => !item.deleted)))
+      .catch(() => setDomains([]));
+  }, []);
+
   const visibleApps = useMemo(
     () => (filters.showArchived ? apps : apps.filter((app) => !app.archived)),
     [apps, filters.showArchived]
@@ -701,8 +705,8 @@ export function AppCenter({
   );
 
   const groups = useMemo(
-    () => (filters.filtering || filters.group === 'recent' ? [] : domainGroups(byUpdated)),
-    [byUpdated, filters.filtering, filters.group]
+    () => (filters.filtering || filters.group === 'recent' ? [] : domainGroups(byUpdated, domains)),
+    [byUpdated, domains, filters.filtering, filters.group]
   );
 
   if (loading) {

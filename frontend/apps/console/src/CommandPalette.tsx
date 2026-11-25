@@ -39,6 +39,7 @@ const NAV_COMMANDS: Array<{ key: string; label: string; requiresApp?: boolean }>
   { key: 'components', label: '组件预览' },
   { key: 'admin-members', label: '用户管理' },
   { key: 'admin-departments', label: '组织管理' },
+  { key: 'admin-business-domains', label: '业务域管理' },
   { key: 'admin-dictionaries', label: '字典管理' }
 ];
 

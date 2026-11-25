@@ -17,8 +17,14 @@ import type {
   SchemaApp,
   SchemaTable
 } from '@daos/metadata';
-import { tokens } from '@daos/ui';
-import { api, errorText, type AppSummary, type FieldTypeTemplate } from './api';
+import { LabeledSelect, tokens } from '@daos/ui';
+import {
+  api,
+  errorText,
+  type AppSummary,
+  type BusinessDomainView,
+  type FieldTypeTemplate
+} from './api';
 import { AppIcon, AppIconGrid, appIconLabel } from './appIcons';
 import { newField, newTable } from './schemaFactory';
 import { createForm } from './FormDesigner';
@@ -603,6 +609,8 @@ export function AppCreateWizard({
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [icon, setIcon] = useState('DatabaseOutlined');
+  const [domain, setDomain] = useState('');
+  const [domains, setDomains] = useState<BusinessDomainView[]>([]);
   const [source, setSource] = useState<CreateSource>('template');
   const [templateKey, setTemplateKey] = useState(APP_TEMPLATES[0]!.key);
   const [importText, setImportText] = useState('');
@@ -619,6 +627,11 @@ export function AppCreateWizard({
     setName('');
     setCode('');
     setIcon('DatabaseOutlined');
+    setDomain('');
+    api
+      .listBusinessDomains()
+      .then((list) => setDomains(list.filter((item) => !item.deleted)))
+      .catch(() => setDomains([]));
     setSource(initialSource);
     setTemplateKey(APP_TEMPLATES[0]!.key);
     setImportText('');
@@ -747,7 +760,8 @@ export function AppCreateWizard({
       const created = await api.createApp({
         code: trimmedCode,
         displayName: trimmedName,
-        icon
+        icon,
+        domain: domain || undefined
       });
       const base = await api.draft(created.id);
       let next: SchemaApp = { ...base, views: base.views ?? [], menus: base.menus ?? [] };
@@ -874,9 +888,23 @@ export function AppCreateWizard({
             )}
           </div>
 
-          <div>
+          <div style={{ marginBottom: 18 }}>
             <FieldLabel text="图标" />
             <AppIconGrid value={icon} onChange={setIcon} />
+          </div>
+
+          <div>
+            <LabeledSelect
+              label="业务域"
+              value={domain}
+              width="100%"
+              options={[
+                { value: '', label: '未分类' },
+                ...domains.map((item) => ({ value: item.code, label: item.name }))
+              ]}
+              onChange={(value) => setDomain(String(value))}
+            />
+            <HintText>用于应用中心分组展示，可在应用设置中修改</HintText>
           </div>
         </div>
       ) : null}

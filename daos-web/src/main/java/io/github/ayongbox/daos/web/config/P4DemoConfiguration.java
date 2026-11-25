@@ -2,6 +2,7 @@ package io.github.ayongbox.daos.web.config;
 
 import io.github.ayongbox.daos.core.pipeline.dialect.SqlDialect;
 import io.github.ayongbox.daos.core.spi.IdentityStore;
+import io.github.ayongbox.daos.core.spi.BusinessDomainStore;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.app.AppService;
@@ -42,6 +43,7 @@ public class P4DemoConfiguration {
             MetadataStore metadataStore,
             IdentityStore identityStore,
             SnapshotStore snapshotStore,
+            BusinessDomainStore businessDomainStore,
             ReleasePreflightService preflightService,
             ReleaseExecutionService executionService,
             DataWriteService writeService,
@@ -53,7 +55,7 @@ public class P4DemoConfiguration {
             SqlDialect dialect,
             @Value("${daos.p4-demo.publish-timeout:30s}") Duration publishTimeout) {
         return new P4DemoSeedService(
-                appService, metadataStore, identityStore, snapshotStore,
+                appService, metadataStore, identityStore, snapshotStore, businessDomainStore,
                 preflightService, executionService, writeService, queryService, permissionService,
                 approvalService, attachmentService, dataAccess, dialect, Clock.systemUTC(), publishTimeout);
     }

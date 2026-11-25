@@ -3,6 +3,7 @@ package io.github.ayongbox.daos.web.config;
 import io.github.ayongbox.daos.core.pipeline.dialect.SqlDialect;
 import io.github.ayongbox.daos.core.spi.AccountStore;
 import io.github.ayongbox.daos.core.spi.ApprovalStore;
+import io.github.ayongbox.daos.core.spi.BusinessDomainStore;
 import io.github.ayongbox.daos.core.spi.AuditStore;
 import io.github.ayongbox.daos.core.spi.DictionaryStore;
 import io.github.ayongbox.daos.core.spi.FileStore;
@@ -18,6 +19,7 @@ import io.github.ayongbox.daos.runtime.store.jdbc.JdbcApprovalStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAuthSettingsStore;
 import io.github.ayongbox.daos.runtime.exec.DataAccessFacade;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcAuditStore;
+import io.github.ayongbox.daos.runtime.store.jdbc.JdbcBusinessDomainStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcDictionaryStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcFileStore;
 import io.github.ayongbox.daos.runtime.store.jdbc.JdbcIdentityStore;
@@ -101,6 +103,11 @@ public class PersistenceConfiguration {
     @Bean
     public DictionaryStore dictionaryStore(JdbcTemplate jdbcTemplate, JsonCodec jsonCodec) {
         return new JdbcDictionaryStore(jdbcTemplate, jsonCodec);
+    }
+
+    @Bean
+    public BusinessDomainStore businessDomainStore(JdbcTemplate jdbcTemplate, JsonCodec jsonCodec) {
+        return new JdbcBusinessDomainStore(jdbcTemplate, jsonCodec);
     }
 
     @Bean

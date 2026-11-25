@@ -54,7 +54,7 @@ public class AppController {
         Session session = session(request);
         SchemaApp app = appService.create(
                 session.tenantId(), session.memberId(), session.username(),
-                body.code(), body.displayName(), body.description(), body.icon());
+                body.code(), body.displayName(), body.description(), body.icon(), body.domain());
         return R.ok(AppSummary.of(app, appService.releaseInfo(app)));
     }
 
@@ -130,9 +130,10 @@ public class AppController {
     }
 
     /**
-     * 应用编码对普通用户不可见，可省略；省略时由服务端生成。
+     * 应用编码对普通用户不可见，可省略；省略时由服务端生成。domain 缺省归「未分类」。
      */
-    public record CreateAppRequest(String code, String displayName, String description, String icon) {
+    public record CreateAppRequest(
+            String code, String displayName, String description, String icon, String domain) {
     }
 
     public record AppSummary(

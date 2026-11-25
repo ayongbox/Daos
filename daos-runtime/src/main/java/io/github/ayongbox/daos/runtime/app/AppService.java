@@ -15,6 +15,7 @@ import io.github.ayongbox.daos.core.metadata.permission.PermissionSubject;
 import io.github.ayongbox.daos.core.metadata.permission.ResourceRef;
 import io.github.ayongbox.daos.core.metadata.permission.SchemaPermission;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
+import io.github.ayongbox.daos.core.spi.BusinessDomainStore;
 import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
@@ -56,17 +57,29 @@ public final class AppService {
     private final MetadataStore metadataStore;
     private final IdentityStore identityStore;
     private final SnapshotStore snapshotStore;
+    private final BusinessDomainStore domainStore;
     private final Clock clock;
     private final SchemaContentHasher contentHasher = new SchemaContentHasher();
 
+    /** 兼容构造器：未接入业务域仓储，业务域写入不做受管校验。 */
     public AppService(
             MetadataStore metadataStore,
             IdentityStore identityStore,
             SnapshotStore snapshotStore,
             Clock clock) {
+        this(metadataStore, identityStore, snapshotStore, null, clock);
+    }
+
+    public AppService(
+            MetadataStore metadataStore,
+            IdentityStore identityStore,
+            SnapshotStore snapshotStore,
+            BusinessDomainStore domainStore,
+            Clock clock) {
         this.metadataStore = Objects.requireNonNull(metadataStore, "metadataStore");
         this.identityStore = Objects.requireNonNull(identityStore, "identityStore");
         this.snapshotStore = Objects.requireNonNull(snapshotStore, "snapshotStore");
+        this.domainStore = domainStore;
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -104,7 +117,7 @@ public final class AppService {
         SchemaSnapshot latest = snapshots.isEmpty() ? null : snapshots.get(0);
         return new AppSettings(
                 app.id(), app.code(), app.displayName(), app.description(), app.icon(),
-                app.storageMode().name(), app.shareable(), app.defaultRoleCode(),
+                app.domain(), app.storageMode().name(), app.shareable(), app.defaultRoleCode(),
                 isArchived(app), app.archivedAt(),
                 quota(app), release.activeReleaseVersion(), release.changedSinceRelease(),
                 latest == null ? null : new ReleaseBrief(
@@ -134,6 +147,12 @@ public final class AppService {
                 .noneMatch(role -> role.code().equals(defaultRoleCode))) {
             throw new IllegalArgumentException("默认角色不存在: " + defaultRoleCode);
         }
+        // domain 三态：null 不变、空串清空（归未分类）、非空校验受管存在后设置。
+        String domain = command.domain() == null
+                ? app.domain() : blankToNull(command.domain());
+        if (command.domain() != null && domain != null) {
+            requireManagedDomain(tenantId, domain);
+        }
 
         String now = Instant.now(clock).toString();
         SchemaApp updated = new SchemaApp(
@@ -142,7 +161,7 @@ public final class AppService {
                 command.icon() == null ? app.icon() : blankToNull(command.icon()),
                 app.status(), app.tables(), app.forms(), app.views(), app.menus(), app.permissions(),
                 app.ext(), app.createdBy(), app.createdAt(), operator, now, app.deleted(),
-                app.schemaVersion(), app.owner(), app.domain(),
+                app.schemaVersion(), app.owner(), domain,
                 storageMode, shareable, defaultRoleCode, app.archivedAt());
         metadataStore.saveDraft(updated);
         return updated;
@@ -248,13 +267,17 @@ public final class AppService {
     public record ReleaseBrief(long releaseVersion, String createdBy, String createdAt) {
     }
 
+    /**
+     * domain 三态：null 不变、空串清空（归未分类）、非空校验受管存在后设置。
+     */
     public record SettingsCommand(
             String displayName,
             String description,
             String icon,
             String storageMode,
             Boolean shareable,
-            String defaultRoleCode) {
+            String defaultRoleCode,
+            String domain) {
     }
 
     public record AppSettings(
@@ -263,6 +286,7 @@ public final class AppService {
             String displayName,
             String description,
             String icon,
+            String domain,
             String storageMode,
             boolean shareable,
             String defaultRoleCode,
@@ -293,6 +317,7 @@ public final class AppService {
         metadataStore.saveDraft(deleted);
     }
 
+    /** 兼容不带业务域的调用方：创建后归「未分类」。 */
     public SchemaApp create(
             String tenantId,
             String memberId,
@@ -301,9 +326,25 @@ public final class AppService {
             String displayName,
             String description,
             String icon) {
+        return create(tenantId, memberId, operator, code, displayName, description, icon, null);
+    }
+
+    public SchemaApp create(
+            String tenantId,
+            String memberId,
+            String operator,
+            String code,
+            String displayName,
+            String description,
+            String icon,
+            String domain) {
         requireText(tenantId, "租户");
         requireText(memberId, "成员");
         requireText(displayName, "应用名称");
+        String resolvedDomain = blankToNull(domain);
+        if (resolvedDomain != null) {
+            requireManagedDomain(tenantId, resolvedDomain);
+        }
 
         // 普通用户只填名称，编码由服务端生成，作为内部技术标识。
         String resolvedCode = code == null || code.isBlank()
@@ -366,9 +407,21 @@ public final class AppService {
                 icon == null || icon.isBlank() ? null : icon.trim(), MetadataStatus.DRAFT,
                 List.of(), List.of(), List.of(), List.of(),
                 List.of(ownerPermission, ownerTablePermission, ownerFlowPermission, ownerFilePermission), Map.of(),
-                operator, now, operator, now, false, 1, operator, null);
+                operator, now, operator, now, false, 1, operator, resolvedDomain);
         metadataStore.saveDraft(app);
         return app;
+    }
+
+    /** 非空业务域必须在受管列表（未软删）中存在。 */
+    private void requireManagedDomain(String tenantId, String domain) {
+        if (domainStore == null) {
+            return;
+        }
+        boolean managed = domainStore.findByTenant(tenantId).stream()
+                .anyMatch(item -> item.code().equals(domain) && !item.deleted());
+        if (!managed) {
+            throw new IllegalArgumentException("业务域不存在: " + domain);
+        }
     }
 
     private static void requireText(String value, String name) {

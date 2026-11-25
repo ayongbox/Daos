@@ -74,6 +74,8 @@ export interface AppSettingsSnapshot {
   displayName: string;
   description?: string | null;
   icon?: string | null;
+  /** 业务域；为空表示未分类。 */
+  domain?: string | null;
   storageMode: StorageModeValue;
   shareable: boolean;
   defaultRoleCode?: string | null;
@@ -92,6 +94,8 @@ export interface AppSettingsCommand {
   displayName?: string;
   description?: string | null;
   icon?: string | null;
+  /** 三态：缺省不变、空串清空（归未分类）、非空设置为受管业务域。 */
+  domain?: string | null;
   storageMode?: StorageModeValue;
   shareable?: boolean;
   defaultRoleCode?: string | null;
@@ -479,6 +483,14 @@ export interface DepartmentView {
   code: string;
   name: string;
   path: string | null;
+  sortOrder: number;
+  deleted: boolean;
+}
+
+/** 业务域，租户级应用分组维度；应用通过 domain 引用 code。 */
+export interface BusinessDomainView {
+  code: string;
+  name: string;
   sortOrder: number;
   deleted: boolean;
 }
@@ -886,8 +898,13 @@ export const api = {
   me: () => client.get<SessionInfo>('/api/auth/me'),
   logout: () => client.post<void>('/api/auth/logout'),
   listApps: () => client.get<AppSummary[]>('/api/apps'),
-  createApp: (body: { code?: string; displayName: string; description?: string; icon?: string }) =>
-    client.post<AppSummary>('/api/apps', body),
+  createApp: (body: {
+    code?: string;
+    displayName: string;
+    description?: string;
+    icon?: string;
+    domain?: string;
+  }) => client.post<AppSummary>('/api/apps', body),
   deleteApp: (appId: string) => client.delete<void>(`/api/apps/${appId}`),
   appHealth: (appId: string) => client.get<AppHealthReport>(`/api/apps/${appId}/health`),
   appSettings: (appId: string) =>
@@ -1106,6 +1123,16 @@ export const api = {
     body: { name?: string; parentId?: string; sortOrder?: number }
   ) => client.put<DepartmentView>(`/api/admin/departments/${id}`, body),
   deleteDepartment: (id: string) => client.delete<void>(`/api/admin/departments/${id}`),
+  listBusinessDomains: () =>
+    client.get<BusinessDomainView[]>('/api/admin/business-domains'),
+  createBusinessDomain: (body: { code: string; name: string; sortOrder?: number }) =>
+    client.post<BusinessDomainView>('/api/admin/business-domains', body),
+  updateBusinessDomain: (
+    code: string,
+    body: { name?: string; sortOrder?: number }
+  ) => client.put<BusinessDomainView>(`/api/admin/business-domains/${encodeURIComponent(code)}`, body),
+  deleteBusinessDomain: (code: string) =>
+    client.delete<void>(`/api/admin/business-domains/${encodeURIComponent(code)}`),
   listMembers: () => client.get<MemberView[]>('/api/admin/members'),
   createMember: (body: {
     username: string;

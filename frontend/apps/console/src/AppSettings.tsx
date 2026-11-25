@@ -22,6 +22,7 @@ import {
 import {
   ErrorState,
   ForbiddenState,
+  LabeledSelect,
   PageHeader,
   SkeletonCard,
   StatusTag,
@@ -34,6 +35,7 @@ import {
   errorText,
   type AppSettingsSnapshot,
   type AppSummary,
+  type BusinessDomainView,
   type QuotaUsage,
   type StorageModeValue
 } from './api';
@@ -71,6 +73,7 @@ export function AppSettings({
   const [deleting, setDeleting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportKinds, setExportKinds] = useState<ExportKinds>(DEFAULT_EXPORT_KINDS);
+  const [domains, setDomains] = useState<BusinessDomainView[]>([]);
 
   const applySnapshot = useCallback((next: AppSettingsSnapshot) => {
     setSnapshot(next);
@@ -78,6 +81,7 @@ export function AppSettings({
       displayName: next.displayName,
       description: next.description ?? '',
       icon: next.icon ?? null,
+      domain: next.domain ?? '',
       storageMode: next.storageMode,
       shareable: next.shareable,
       defaultRoleCode: next.defaultRoleCode ?? null
@@ -102,6 +106,13 @@ export function AppSettings({
     void load();
   }, [load]);
 
+  useEffect(() => {
+    api
+      .listBusinessDomains()
+      .then((list) => setDomains(list.filter((item) => !item.deleted)))
+      .catch(() => setDomains([]));
+  }, []);
+
   const dirty = Boolean(form && baseline && serialize(form) !== baseline);
   const archived = Boolean(snapshot?.archived);
 
@@ -124,7 +135,9 @@ export function AppSettings({
         icon: form.icon,
         storageMode: form.storageMode,
         shareable: form.shareable,
-        defaultRoleCode: form.defaultRoleCode
+        defaultRoleCode: form.defaultRoleCode,
+        // domain 三态：未变更不传（后端保持原值），清空传 '' 归「未分类」。
+        domain: form.domain === (snapshot?.domain ?? '') ? undefined : form.domain
       });
       applySnapshot(await api.appSettings(app.id));
       onSaved(next);
@@ -349,6 +362,23 @@ export function AppSettings({
               />
               <Hint>发布后不可修改，影响物理表名与元数据引用。</Hint>
             </Field>
+            <div>
+              <LabeledSelect
+                label="业务域"
+                value={form.domain}
+                width="100%"
+                options={[
+                  { value: '', label: '未分类' },
+                  ...domains.map((item) => ({ value: item.code, label: item.name })),
+                  ...(form.domain && !domains.some((item) => item.code === form.domain)
+                    ? [{ value: form.domain, label: `${form.domain}（已删除）` }]
+                    : [])
+                ]}
+                onChange={(value) => patch({ domain: String(value) })}
+                style={archived ? { pointerEvents: 'none', opacity: 0.6 } : undefined}
+              />
+              <Hint>用于应用中心分组展示；业务域删除后应用暂列未知分组（以编码标识）殿后展示。</Hint>
+            </div>
           </div>
 
           <div style={{ marginTop: 18 }}>
@@ -679,6 +709,7 @@ interface SettingsForm {
   displayName: string;
   description: string;
   icon: string | null;
+  domain: string;
   storageMode: StorageModeValue;
   shareable: boolean;
   defaultRoleCode: string | null;
@@ -725,6 +756,7 @@ function serialize(state: SettingsForm): string {
     displayName: state.displayName.trim(),
     description: state.description.trim(),
     icon: state.icon,
+    domain: state.domain,
     storageMode: state.storageMode,
     shareable: state.shareable,
     defaultRoleCode: state.defaultRoleCode

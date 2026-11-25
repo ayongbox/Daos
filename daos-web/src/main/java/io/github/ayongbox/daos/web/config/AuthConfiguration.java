@@ -7,6 +7,7 @@ import io.github.ayongbox.daos.core.metadata.identity.MemberStatus;
 import io.github.ayongbox.daos.core.metadata.identity.OrgMember;
 import io.github.ayongbox.daos.core.spi.AccountStore;
 import io.github.ayongbox.daos.core.spi.AuditStore;
+import io.github.ayongbox.daos.core.spi.BusinessDomainStore;
 import io.github.ayongbox.daos.core.spi.DictionaryStore;
 import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
@@ -19,6 +20,7 @@ import io.github.ayongbox.daos.runtime.app.AppHealthService;
 import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationService;
 import io.github.ayongbox.daos.runtime.auth.Pbkdf2PasswordHasher;
+import io.github.ayongbox.daos.runtime.businessdomain.BusinessDomainAdminService;
 import io.github.ayongbox.daos.runtime.dictionary.DictionaryAdminService;
 import io.github.ayongbox.daos.runtime.identity.IdentityAdminQueryService;
 import io.github.ayongbox.daos.runtime.identity.IdentityAdminService;
@@ -86,8 +88,10 @@ public class AuthConfiguration {
     public AppService appService(
             MetadataStore metadataStore,
             IdentityStore identityStore,
-            SnapshotStore snapshotStore) {
-        return new AppService(metadataStore, identityStore, snapshotStore, Clock.systemUTC());
+            SnapshotStore snapshotStore,
+            BusinessDomainStore businessDomainStore) {
+        return new AppService(
+                metadataStore, identityStore, snapshotStore, businessDomainStore, Clock.systemUTC());
     }
 
     @Bean
@@ -130,6 +134,11 @@ public class AuthConfiguration {
     @Bean
     public DictionaryAdminService dictionaryAdminService(DictionaryStore dictionaryStore) {
         return new DictionaryAdminService(dictionaryStore, Clock.systemUTC());
+    }
+
+    @Bean
+    public BusinessDomainAdminService businessDomainAdminService(BusinessDomainStore domainStore) {
+        return new BusinessDomainAdminService(domainStore, Clock.systemUTC());
     }
 
     @Bean

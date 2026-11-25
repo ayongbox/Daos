@@ -26,6 +26,7 @@ import {
 import { AdminAudit } from './AdminAudit';
 import { AdminApiKeys } from './AdminApiKeys';
 import { AdminAuth } from './AdminAuth';
+import { AdminBusinessDomains } from './AdminBusinessDomains';
 import { AdminDepartments } from './AdminDepartments';
 import { AdminDictionaries } from './AdminDictionaries';
 import { AdminMembers } from './AdminMembers';
@@ -103,6 +104,7 @@ const NAV_ITEMS: AppNavNode[] = [
     children: [
       { key: 'admin-members', label: '成员管理' },
       { key: 'admin-departments', label: '部门管理' },
+      { key: 'admin-business-domains', label: '业务域管理' },
       { key: 'admin-tenant', label: '租户设置' },
       { key: 'admin-auth', label: '认证设置' },
       { key: 'admin-api-keys', label: '开放 API' },
@@ -127,6 +129,7 @@ type NavKey =
   | 'webhooks'
   | 'admin-members'
   | 'admin-departments'
+  | 'admin-business-domains'
   | 'admin-dictionaries'
   | 'admin-tenant'
   | 'admin-auth'
@@ -164,6 +167,7 @@ const NAV_LABELS: Record<NavKey, string> = {
   webhooks: 'Webhook',
   'admin-members': '成员管理',
   'admin-departments': '部门管理',
+  'admin-business-domains': '业务域管理',
   'admin-dictionaries': '数据字典',
   'admin-tenant': '租户设置',
   'admin-auth': '认证设置',
@@ -653,6 +657,8 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
             <AdminMembers />
           ) : selectedKey === 'admin-departments' ? (
             <AdminDepartments />
+          ) : selectedKey === 'admin-business-domains' ? (
+            <AdminBusinessDomains />
           ) : selectedKey === 'admin-tenant' ? (
             <AdminTenant />
           ) : selectedKey === 'admin-auth' ? (

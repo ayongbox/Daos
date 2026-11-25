@@ -8,6 +8,7 @@ import io.github.ayongbox.daos.core.ir.PermissionContext;
 import io.github.ayongbox.daos.core.ir.QueryRequest;
 import io.github.ayongbox.daos.core.ir.SqlStatement;
 import io.github.ayongbox.daos.core.metadata.app.SchemaApp;
+import io.github.ayongbox.daos.core.metadata.businessdomain.BusinessDomain;
 import io.github.ayongbox.daos.core.metadata.common.ConditionOperator;
 import io.github.ayongbox.daos.core.metadata.common.DictSource;
 import io.github.ayongbox.daos.core.metadata.common.FieldLogicalType;
@@ -45,6 +46,7 @@ import io.github.ayongbox.daos.core.metadata.view.ViewType;
 import io.github.ayongbox.daos.core.pipeline.dialect.SqlDialect;
 import io.github.ayongbox.daos.core.release.ReleaseTask;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
+import io.github.ayongbox.daos.core.spi.BusinessDomainStore;
 import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
@@ -89,6 +91,8 @@ public final class P4DemoSeedService {
     public static final String APP_CODE = "p4_contract";
     public static final String APP_NAME = "P4 示例";
     public static final String SEED_KEY = "p4-contract-v1";
+    /** 演示应用「P4 示例」所属业务域。 */
+    private static final String DOMAIN_SUPPLY = "supply";
     public static final String PURCHASE_TABLE_ID = "p4_purchase";
     public static final String CONTRACT_TABLE_ID = "p4_contracts";
 
@@ -113,6 +117,7 @@ public final class P4DemoSeedService {
     private final MetadataStore metadataStore;
     private final IdentityStore identityStore;
     private final SnapshotStore snapshotStore;
+    private final BusinessDomainStore domainStore;
     private final ReleasePreflightService preflightService;
     private final ReleaseExecutionService executionService;
     private final DataWriteService writeService;
@@ -131,6 +136,7 @@ public final class P4DemoSeedService {
             MetadataStore metadataStore,
             IdentityStore identityStore,
             SnapshotStore snapshotStore,
+            BusinessDomainStore domainStore,
             ReleasePreflightService preflightService,
             ReleaseExecutionService executionService,
             DataWriteService writeService,
@@ -146,6 +152,7 @@ public final class P4DemoSeedService {
         this.metadataStore = Objects.requireNonNull(metadataStore, "metadataStore");
         this.identityStore = Objects.requireNonNull(identityStore, "identityStore");
         this.snapshotStore = Objects.requireNonNull(snapshotStore, "snapshotStore");
+        this.domainStore = Objects.requireNonNull(domainStore, "domainStore");
         this.preflightService = Objects.requireNonNull(preflightService, "preflightService");
         this.executionService = Objects.requireNonNull(executionService, "executionService");
         this.writeService = Objects.requireNonNull(writeService, "writeService");
@@ -180,6 +187,7 @@ public final class P4DemoSeedService {
     public SeedResult run(String tenantId, String startupMemberId) {
         requireText(tenantId, "P4 示例租户");
         requireText(startupMemberId, "P4 示例启动成员");
+        ensureBusinessDomains(tenantId, startupMemberId);
         List<SchemaApp> candidates = metadataStore.findAllByCodeIncludingDeleted(APP_CODE);
         Optional<SchemaApp> existing = candidates.stream().filter(app -> !app.deleted()).findFirst();
         if (existing.isPresent() && !SEED_KEY.equals(existing.get().ext().get("seedKey"))) {
@@ -233,10 +241,26 @@ public final class P4DemoSeedService {
     private SchemaApp createDraft(String tenantId, OrgMember initiator) {
         SchemaApp base = appService.create(
                 tenantId, initiator.id(), initiator.id(), APP_CODE, APP_NAME,
-                "P4 运行态验收：动态视图、单活动审批与合同附件版本", "FileCheck");
+                "P4 运行态验收：动态视图、单活动审批与合同附件版本", "FileCheck", DOMAIN_SUPPLY);
         SchemaApp draft = buildDraft(base);
         metadataStore.saveDraft(draft);
         return draft;
+    }
+
+    /** 幂等预置演示业务域：同编码已存在（含软删）时不覆盖用户的改名、排序或删除。 */
+    private void ensureBusinessDomains(String tenantId, String operator) {
+        seedDomain(tenantId, operator, DOMAIN_SUPPLY, "采购与供应链", 1);
+        seedDomain(tenantId, operator, "customer", "客户与服务", 2);
+        seedDomain(tenantId, operator, "org", "组织与财务", 3);
+    }
+
+    private void seedDomain(String tenantId, String operator, String code, String name, int sort) {
+        if (domainStore.find(tenantId, code).isPresent()) {
+            return;
+        }
+        String now = clock.instant().toString();
+        domainStore.save(new BusinessDomain(
+                tenantId, code, name, sort, operator, now, operator, now, false, 1));
     }
 
     private void ensureOwnerBinding(
