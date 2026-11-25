@@ -49,6 +49,7 @@ export const tokens = {
   colorDockKeyword: '#60A5FA',
   // ERD 画布（数据建模设计器）深色画布色板：#111827 灰阶序列仅换明度，画布暗、物件亮。
   colorCanvasBg: '#181C23',
+  colorCanvasDot: '#2B303B',
   colorCanvasLine: '#C9D0DA',
   colorCanvasLabelBg: '#232937',
   colorCanvasLabelBorder: '#3D4657',
