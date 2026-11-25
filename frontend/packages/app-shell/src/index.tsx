@@ -185,7 +185,7 @@ export function AppShell({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 16,
+          gap: 12,
           borderBottom: `1px solid ${tokens.colorBorder}`
         }}
       >
@@ -268,7 +268,8 @@ export function AppShell({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                padding: '12px 16px',
+                height: tokens.toolbarHeight,
+                padding: '0 24px',
                 background: tokens.colorBgContainer,
                 borderBottom: `1px solid ${tokens.colorBorder}`
               }}

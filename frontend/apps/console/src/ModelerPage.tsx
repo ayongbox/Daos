@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   App as AntApp,
   Avatar,
@@ -174,15 +174,20 @@ const NAV_LABELS: Record<NavKey, string> = {
 /** 展示草稿操作按钮（预览迁移/迁移历史/保存草稿/发布）的导航项。 */
 const DRAFT_ACTION_KEYS = new Set<NavKey>(['home', 'model', 'form', 'view', 'page', 'release']);
 
-/** 顶栏搜索触发器里的 ⌘K 键帽样式。 */
+/** 顶栏搜索触发器的 ⌘K 键帽：20×20 方块（设计稿 .searchtrig .kbd）。 */
 const KBD_STYLE = {
+  width: 20,
+  height: 20,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
   border: `1px solid ${tokens.colorBorder}`,
   borderRadius: 4,
-  padding: '0 4px',
-  fontSize: 11,
-  lineHeight: '16px',
-  color: tokens.colorTextTertiary,
-  background: tokens.colorBgContainer
+  fontSize: 12,
+  color: tokens.colorTextSecondaryStrong,
+  background: tokens.colorBgContainer,
+  fontFamily: 'inherit',
+  flexShrink: 0
 } as const;
 
 /** 底部状态区的即时草稿体检：编码重复、空表等结构问题，不替代迁移预览。 */
@@ -483,26 +488,12 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
   return (
     <AppShell
       title={
-        <Space size={8}>
-          <div
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: tokens.radiusSm,
-              background: tokens.colorPrimary,
-              color: tokens.colorTextInverse,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 15,
-              fontWeight: 600
-            }}
-          >
-            道
-          </div>
-          <Typography.Text strong style={{ fontSize: tokens.fontSizeLg }}>
-            道生
-          </Typography.Text>
+        <Space size={12} align="center">
+          {/* 设计稿顶栏品牌字标：D·a（主色）·os，后接 1×24 竖分隔 */}
+          <span style={{ fontSize: tokens.fontSizeHeading, fontWeight: 600, letterSpacing: 0.2 }}>
+            D<em style={{ fontStyle: 'normal', color: tokens.colorPrimary }}>a</em>os
+          </span>
+          <span style={{ width: 1, height: 24, background: tokens.colorBorder, flexShrink: 0 }} />
         </Space>
       }
       nav={nav}
@@ -512,26 +503,42 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
         openSection(key as NavKey);
       }}
       headerExtra={
-        <Space size={8}>
+        <Space size={12}>
           {selectedKey === 'apps' ? (
             <>
-              <Button
+              {/* 设计稿 .searchtrig：216×32、fill 底、⌘K 键帽靠右 */}
+              <button
+                type="button"
+                className="daos-searchtrig"
+                title="聚焦搜索框"
                 onClick={() => setPaletteOpen(true)}
-                style={{
-                  height: 32,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  color: tokens.colorTextSecondary,
-                  background: tokens.colorBgContainer,
-                  border: `1px solid ${tokens.colorBorder}`
-                }}
+                style={
+                  {
+                    width: 216,
+                    height: 32,
+                    padding: '0 8px 0 10px',
+                    border: `1px solid ${tokens.colorBorder}`,
+                    borderRadius: tokens.radiusSm,
+                    background: tokens.colorFillTertiary,
+                    color: tokens.colorTextSecondaryStrong,
+                    fontSize: 13,
+                    fontFamily: 'inherit',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    cursor: 'pointer',
+                    ...({
+                      '--dd-t1': tokens.colorTextPrimary,
+                      '--dd-t3': tokens.colorTextTertiaryStrong
+                    } as CSSProperties)
+                  } as CSSProperties
+                }
               >
-                <SearchOutlined />
+                <SearchOutlined style={{ fontSize: 16 }} />
                 <span>搜索</span>
-                <span style={KBD_STYLE}>⌘</span>
-                <span style={KBD_STYLE}>K</span>
-              </Button>
+                <span style={{ ...KBD_STYLE, marginLeft: 'auto' }}>⌘</span>
+                <span style={{ ...KBD_STYLE, marginLeft: -4 }}>K</span>
+              </button>
               <Button type="primary" icon={<PlusOutlined />} onClick={() => setAppModal({})}>
                 新建应用
               </Button>

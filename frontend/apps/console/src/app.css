@@ -154,6 +154,15 @@ body {
   color: var(--dd-t1);
 }
 
+/* 顶栏搜索触发器：复刻 .searchtrig（216×32 / 13px / fill 底；hover 描边加深、文字变主文字）。 */
+.daos-searchtrig {
+  transition: border-color 0.15s ease-out, color 0.15s ease-out;
+}
+.daos-searchtrig:hover {
+  border-color: var(--dd-t3);
+  color: var(--dd-t1);
+}
+
 /* 分组切换：复刻 .seg（32px 容器、选中项主色底+主色文字，去掉 antd 滑动滑块）。 */
 .daos-seg.ant-segmented {
   height: 32px;
