@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentProps,
@@ -12,10 +13,12 @@ import {
   Button,
   Divider,
   Dropdown,
+  Result,
   Space,
   Tooltip,
   Typography
 } from 'antd';
+import { useBlocker, useLocation, useNavigate } from 'react-router-dom';
 import { LogoutOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { SkeletonCard, tokens } from '@daos/ui';
 import { AppShell, type AppNavNode } from '@daos/app-shell';
@@ -62,6 +65,12 @@ import { ReleasePanel, type ReleasePanelTab } from './ReleasePanel';
 import { ViewDesigner } from './ViewDesigner';
 import { TaskCenterPage } from './runtime/tasks/TaskCenterPage';
 import { removeRecentApp, touchRecentApp } from './recentApps';
+import {
+  buildPath,
+  isContextChange,
+  parseRoute,
+  type NavKey
+} from './routes';
 import { now } from './schemaFactory';
 
 
@@ -120,29 +129,6 @@ const NAV_ITEMS: AppNavNode[] = [
     ]
   }
 ];
-
-type NavKey =
-  | 'apps'
-  | 'tasks'
-  | 'home'
-  | 'app-perm'
-  | 'app-setting'
-  | 'model'
-  | 'form'
-  | 'view'
-  | 'page'
-  | 'runtime'
-  | 'release'
-  | 'components'
-  | 'webhooks'
-  | 'admin-members'
-  | 'admin-departments'
-  | 'admin-business-domains'
-  | 'admin-dictionaries'
-  | 'admin-tenant'
-  | 'admin-auth'
-  | 'admin-api-keys'
-  | 'admin-audit';
 
 /** 需要先选择应用才能进入的导航项。 */
 const APP_SCOPED_KEYS = new Set<NavKey>([
@@ -230,28 +216,62 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
   const [appsLoading, setAppsLoading] = useState(true);
   const [appsError, setAppsError] = useState<string | null>(null);
   const appCenterFilters = useAppCenterFilters();
-  const [appId, setAppId] = useState<string | null>(null);
-  const [selectedKey, setSelectedKey] = useState<NavKey>('apps');
-  const [runtimeMenuId, setRuntimeMenuId] = useState<string | null>(null);
-  const [formInitialId, setFormInitialId] = useState<string | null>(null);
-  const [viewInitialId, setViewInitialId] = useState<string | null>(null);
-  const [pageInitialId, setPageInitialId] = useState<string | null>(null);
-  const [runtimeDeepLink, setRuntimeDeepLink] = useState<RuntimeRecordDeepLink | null>(null);
-  const runtimeDeepLinkSequence = useRef(0);
-  const [runtimeInitialMode, setRuntimeInitialMode] = useState<'runtime' | 'preview'>('runtime');
+  const navigate = useNavigate();
+  const location = useLocation();
+  // URL 是导航状态的单一事实来源：页面、应用、深链目标全部由路由派生。
+  const route = useMemo(() => parseRoute(location), [location]);
+  const appId = route?.appId ?? null;
+  const selectedKey: NavKey = route?.key ?? 'apps';
+  const formInitialId = route?.formId ?? null;
+  const viewInitialId = route?.viewId ?? null;
+  const pageInitialId = route?.menuId ?? null;
+  const runtimeMenuId = route?.menuId ?? null;
+  const runtimeInitialMode = route?.mode ?? 'runtime';
+  const releaseTab: ReleasePanelTab = route?.tab ?? 'preflight';
+
+  // 任务深链：三元组做身份（同值不重放），nonce 变化（同一任务再点一次）触发重放。
+  const deepLinkNonce = (location.state as { nonce?: number } | null)?.nonce ?? 0;
+  const runtimeDeepLink = useMemo<RuntimeRecordDeepLink | null>(() => {
+    if (!route?.recordId || !route.tableId) return null;
+    return {
+      key: `${route.tableId}|${route.recordId}|${route.approvalId ?? ''}#${deepLinkNonce}`,
+      tableId: route.tableId,
+      recordId: route.recordId,
+      approvalInstanceId: route.approvalId ?? ''
+    };
+  }, [route, deepLinkNonce]);
   const [draft, setDraft] = useState<SchemaApp | null>(null);
-  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [fieldTypes, setFieldTypes] = useState<FieldTypeTemplate[]>([]);
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [searchSignal, setSearchSignal] = useState(0);
-  const [releaseTab, setReleaseTab] = useState<ReleasePanelTab>('preflight');
   /** 保存草稿成功后递增，供 ModelCanvas 刷新迁移预览。 */
   const [draftSaveSeq, setDraftSaveSeq] = useState(0);
 
   const [appModal, setAppModal] = useState<{ step?: number; source?: CreateSource } | null>(null);
+
+  // 聚焦表：URL ?table= 优先，缺省聚焦第一张表；表被删除后自动回退。
+  const selectedTableId =
+    route?.tableId && draft?.tables.some((table) => table.id === route.tableId)
+      ? route.tableId
+      : draft?.tables[0]?.id ?? null;
+  /** 任务深链重放计数：同一任务连点两次时 nonce 递增触发重放。 */
+  const deepLinkSeq = useRef(0);
+  /** 删除应用等已决定放弃草稿的跳转：跳过 dirty 拦截。 */
+  const skipNextBlock = useRef(false);
+  /** 同一个 blocked 状态只弹一次确认框。 */
+  const handledBlock = useRef(false);
+  const prevNavKey = useRef(selectedKey);
+
+  // 草稿未保存时拦截一切上下文切换（含浏览器前进/后退）；blocker 是唯一拦截点。
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      !skipNextBlock.current &&
+      Boolean(dirty && draft) &&
+      isContextChange(currentLocation, nextLocation)
+  );
 
   /** 重新拉取应用列表，用于发布或返回列表时刷新发布状态。 */
   function refreshApps() {
@@ -282,21 +302,60 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
     return () => window.removeEventListener('keydown', onKeydown);
   }, []);
 
+  // blocked 处理：确认放行、取消复位。POP 取消后地址栏可能已变化，补一次 replace 回到当前路由兜底。
+  useEffect(() => {
+    if (blocker.state !== 'blocked') {
+      handledBlock.current = false;
+      skipNextBlock.current = false;
+      return;
+    }
+    if (handledBlock.current) return;
+    handledBlock.current = true;
+    // 用 antd 确认框而非 window.confirm：嵌入式环境的 confirm 是异步 shim，无法同步取值。
+    modal.confirm({
+      title: '当前草稿未保存，确认离开？',
+      content: '离开后未保存的结构修改将丢失。',
+      okText: '离开',
+      cancelText: '取消',
+      onOk: () => blocker.proceed(),
+      onCancel: () => {
+        blocker.reset();
+        // POP 取消后地址栏可能已变化，强制回到当前路由兜底。
+        navigate(location.pathname + location.search, { replace: true });
+      }
+    });
+  }, [blocker, location, navigate, modal]);
+
+  // 根路径统一 replace 到应用中心，避免地址栏停留在无语义的根路径。
+  useEffect(() => {
+    if (location.pathname === '/' || location.pathname === '') {
+      navigate(buildPath('apps'), { replace: true });
+    }
+  }, [location.pathname, navigate]);
+
+  // 回到应用列表时刷新列表（发布状态等可能已变化）。
+  useEffect(() => {
+    if (selectedKey === 'apps' && prevNavKey.current !== 'apps') refreshApps();
+    prevNavKey.current = selectedKey;
+  }, [selectedKey]);
+
   // 已删除的应用不再拉取草稿，避免删除瞬间的竞态把 403 提示弹到用户面前。
   const deletedApps = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!appId) {
       setDraft(null);
+      setDirty(false);
       return;
     }
     setLoading(true);
+    // 应用已切换（blocker 已确认或初始加载）：旧草稿作废。
+    setDirty(false);
     api
       .draft(appId)
       .then((value) => {
         setDraft({ ...value, views: value.views ?? [], menus: value.menus ?? [] });
         setDirty(false);
-        setSelectedTableId(value.tables[0]?.id ?? null);
       })
       .catch((cause) => {
         if (cause instanceof ApiError && cause.status === 403 && deletedApps.current.has(appId)) {
@@ -312,39 +371,29 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
     if (text) message.error(text);
   }
 
-  /** 切换应用或返回应用列表；未保存时先确认，避免草稿丢失。 */
+  /** 切换应用或返回应用列表；未保存草稿由 blocker 统一拦截。 */
   function switchApp(nextAppId: string | null) {
     if (nextAppId === appId) return;
-    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
-    if (nextAppId === null) refreshApps();
-    if (nextAppId !== null) touchRecentApp(nextAppId);
-    setRuntimeMenuId(null);
-    setRuntimeDeepLink(null);
-    setFormInitialId(null);
-    setViewInitialId(null);
-    setPageInitialId(null);
-    setSelectedKey(nextAppId === null ? 'apps' : 'home');
-    setAppId(nextAppId);
+    if (nextAppId === null) {
+      navigate(buildPath('apps'));
+      return;
+    }
+    touchRecentApp(nextAppId);
+    navigate(buildPath('home', nextAppId));
   }
 
   /** 应用中心入口：设计进工作台，预览/运行打开运行端对应形态。 */
   function openApp(targetAppId: string, target: AppOpenTarget) {
-    if (dirty && targetAppId !== appId && !window.confirm('当前草稿未保存，确认离开？')) return;
     touchRecentApp(targetAppId);
-    setRuntimeMenuId(null);
-    setRuntimeDeepLink(null);
-    setFormInitialId(null);
-    setViewInitialId(null);
-    setPageInitialId(null);
-    setRuntimeInitialMode(target === 'preview' ? 'preview' : 'runtime');
-    setAppId(targetAppId);
-    setSelectedKey(
-      target === 'design' ? 'home' : target === 'settings' ? 'app-setting' : 'runtime'
-    );
+    if (target === 'design') navigate(buildPath('home', targetAppId));
+    else if (target === 'settings') navigate(buildPath('app-setting', targetAppId));
+    else
+      navigate(
+        buildPath('runtime', targetAppId, { mode: target === 'preview' ? 'preview' : 'runtime' })
+      );
   }
 
   async function openApprovalTask(entry: ApprovalTaskEntry) {
-    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
     const detail = await api.approvalInstance(entry.instance.appId, entry.instance.id);
     if (
       detail.instance.tableId !== entry.instance.tableId ||
@@ -353,26 +402,21 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
       throw new Error('任务关联的审批记录已变化，请刷新任务列表');
     }
     touchRecentApp(entry.instance.appId);
-    runtimeDeepLinkSequence.current += 1;
-    setRuntimeMenuId(null);
-    setRuntimeInitialMode('runtime');
-    setRuntimeDeepLink({
-      key: runtimeDeepLinkSequence.current,
-      tableId: detail.instance.tableId,
-      recordId: detail.instance.recordId,
-      approvalInstanceId: detail.instance.id
-    });
-    setAppId(entry.instance.appId);
-    setSelectedKey('runtime');
+    deepLinkSeq.current += 1;
+    navigate(
+      buildPath('runtime', entry.instance.appId, {
+        tableId: detail.instance.tableId,
+        recordId: detail.instance.recordId,
+        approvalId: detail.instance.id
+      }),
+      { state: { nonce: deepLinkSeq.current } }
+    );
   }
 
   async function reloadDraft(targetAppId: string) {
     const value = await api.draft(targetAppId);
     setDraft({ ...value, views: value.views ?? [], menus: value.menus ?? [] });
     setDirty(false);
-    if (!value.tables.some((table) => table.id === selectedTableId)) {
-      setSelectedTableId(value.tables[0]?.id ?? null);
-    }
   }
 
   async function saveDraft() {
@@ -402,9 +446,8 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
   function appCreated(created: AppSummary) {
     setApps((previous) => [...previous, created]);
     setAppModal(null);
-    setAppId(created.id);
-    setSelectedKey('home');
     touchRecentApp(created.id);
+    navigate(buildPath('home', created.id));
     message.success('应用已创建');
   }
 
@@ -414,8 +457,10 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
       deletedApps.current.add(id);
       removeRecentApp(id);
       setApps((previous) => previous.filter((item) => item.id !== id));
-      setAppId(null);
       setDraft(null);
+      setDirty(false);
+      skipNextBlock.current = true;
+      navigate(buildPath('apps'));
       message.success('应用已删除');
     } catch (cause) {
       showError(cause);
@@ -433,21 +478,24 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
     }
   }
 
-  /** 切换主导航并清理/写入设计器深链目标，避免深链 id 残留。 */
+  /** 切换主导航并携带深链目标（form/view/menu/table），深链参数随 URL 编码、刷新可恢复。 */
   function openSection(
     key: NavKey,
     deepLink?: { formId?: string; viewId?: string; menuId?: string; tableId?: string }
   ) {
-    setFormInitialId(deepLink?.formId ?? null);
-    setViewInitialId(deepLink?.viewId ?? null);
-    setPageInitialId(deepLink?.menuId ?? null);
-    if (deepLink?.tableId) setSelectedTableId(deepLink.tableId);
-    setSelectedKey(key);
+    navigate(
+      buildPath(key, appId, {
+        formId: deepLink?.formId,
+        viewId: deepLink?.viewId,
+        menuId: deepLink?.menuId,
+        // 回到建模页时沿用当前聚焦表，避免焦点意外跳回第一张表。
+        tableId: deepLink?.tableId ?? (key === 'model' ? route?.tableId : undefined)
+      })
+    );
   }
 
   /** 健康检查条目 → 对应设计器的修复位置。 */
   function repairHealth(group: HealthGroupKey, issue: HealthIssue) {
-    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
     switch (group) {
       case 'unboundPages':
         openSection('page', { menuId: issue.targetId });
@@ -464,28 +512,25 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
         openSection('app-perm');
         break;
       case 'unpublishedChanges':
-        setReleaseTab('preflight');
-        openSection('release');
+        openRelease('preflight');
         break;
     }
   }
 
   function openRelease(tab: ReleasePanelTab) {
-    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
-    setReleaseTab(tab);
-    setSelectedKey('release');
+    navigate(buildPath('release', appId, { tab }));
   }
 
   function repairRelease(
-    route: Exclude<ReleaseRepairRoute, 'migration'>,
+    target: Exclude<ReleaseRepairRoute, 'migration'>,
     targetId?: string | null
   ) {
-    if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
-    if (route === 'model' && targetId && draft) {
+    if (target === 'model' && targetId && draft) {
       const targetTable = draft.tables.find((table) => table.id === targetId);
-      setSelectedTableId(targetTable?.id ?? draft.tables[0]?.id ?? null);
+      openSection('model', { tableId: targetTable?.id ?? draft.tables[0]?.id });
+      return;
     }
-    setSelectedKey(route);
+    openSection(target);
   }
 
   // 管理后台已并入「平台管理」模块；进入模块只切换内容，草稿状态保持不变
@@ -499,6 +544,23 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
   const issues = draft ? validateDraft(draft) : [];
   // 应用编辑全部页面走独立壳（无左侧菜单、专属顶栏）；全局管理页保留 AppShell。
   const inAppEdit = appId !== null && APP_SCOPED_KEYS.has(selectedKey);
+  // 应用不存在或无权访问：列表加载完成后仍找不到才兜底，加载中保持骨架屏。
+  const appMissing = appId !== null && !appsLoading && !appsError && !summary && !draft && !loading;
+
+  if (!route) {
+    return (
+      <Result
+        status="404"
+        title="404"
+        subTitle="页面不存在或地址无效"
+        extra={
+          <Button type="primary" onClick={() => navigate(buildPath('apps'))}>
+            返回应用列表
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
     <Shell
@@ -512,10 +574,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
               versionsOpen,
               onVersionsOpenChange: setVersionsOpen,
               onBackToApps: () => switchApp(null),
-              onBackToHome: () => {
-                if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
-                openSection('home');
-              },
+              onBackToHome: () => openSection('home'),
               onOpenSearch: () => setPaletteOpen(true),
               onGoRelease: () => openRelease('history'),
               onRefresh: () => {
@@ -539,7 +598,6 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
       nav={nav}
       selectedKey={selectedKey}
       onSelect={(key) => {
-        if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
         openSection(key as NavKey);
       }}
       headerExtra={
@@ -706,7 +764,20 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
           ) : selectedKey === 'components' ? (
             <ComponentGallery />
           ) : !draft ? (
-            <SkeletonCard rows={4} />
+            appMissing ? (
+              <Result
+                status="404"
+                title="应用不存在"
+                subTitle="应用不存在或无访问权限"
+                extra={
+                  <Button type="primary" onClick={() => navigate(buildPath('apps'))}>
+                    返回应用列表
+                  </Button>
+                }
+              />
+            ) : (
+              <SkeletonCard rows={4} />
+            )
           ) : selectedKey === 'app-perm' ? (
             <AppPermissions appId={draft.id} appName={draft.displayName} />
           ) : selectedKey === 'admin-dictionaries' ? (
@@ -739,9 +810,10 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
               onDeleted={() => {
                 deletedApps.current.add(draft.id);
                 removeRecentApp(draft.id);
-                setAppId(null);
                 setDraft(null);
-                setSelectedKey('apps');
+                setDirty(false);
+                skipNextBlock.current = true;
+                navigate(buildPath('apps'));
                 refreshApps();
               }}
               onOpenReleases={() => openSection('release')}
@@ -752,11 +824,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
                   app={draft}
                   summary={summary}
                   onOpenCapability={(next) => openSection(next)}
-                  onOpenPage={(menuId) => {
-                    setRuntimeMenuId(menuId);
-                    setRuntimeDeepLink(null);
-                    openSection('runtime');
-                  }}
+                  onOpenPage={(menuId) => openSection('runtime', { menuId })}
                   onOpenTable={(tableId) => openSection('model', { tableId })}
                   onOpenForm={(formId) => openSection('form', { formId })}
                   onOpenView={(viewId) => openSection('view', { viewId })}
@@ -812,7 +880,9 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
                   app={draft}
                   summary={summary}
                   activeTab={releaseTab}
-                  onTabChange={setReleaseTab}
+                  onTabChange={(tab) =>
+                    navigate(buildPath('release', appId, { tab }), { replace: true })
+                  }
                   onRepair={repairRelease}
                   onRefreshSummary={refreshApps}
                   onRefreshDraft={() => reloadDraft(draft.id)}
@@ -827,7 +897,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
                     setDraft(next);
                     setDirty(true);
                   }}
-                  onOpenPages={() => setSelectedKey('page')}
+                  onOpenPages={() => openSection('page')}
                 />
               )}
 
@@ -837,14 +907,12 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
         currentAppId={appId}
         onClose={() => setPaletteOpen(false)}
         onNavigate={(key) => {
-          if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
           openSection(key as NavKey);
         }}
         onSelectApp={switchApp}
         onCreateApp={() => setAppModal({})}
         onSearchApps={() => {
-          if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
-          setSelectedKey('apps');
+          navigate(buildPath('apps'));
           setSearchSignal((previous) => previous + 1);
         }}
       />

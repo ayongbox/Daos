@@ -42,7 +42,8 @@ import { ApprovalPanel } from './runtime/approval/ApprovalPanel';
 import { RecordAttachmentPanel } from './runtime/attachments/RecordAttachmentPanel';
 
 export interface RuntimeRecordDeepLink {
-  key: number;
+  /** 深链身份（tableId|recordId|approvalInstanceId[#nonce]）：同值不重放，nonce 变化触发重放。 */
+  key: string;
   tableId: string;
   recordId: string;
   approvalInstanceId: string;
@@ -387,7 +388,7 @@ export function AppRuntime({
   const [menuError, setMenuError] = useState<string | null>(null);
   const [deepLinkError, setDeepLinkError] = useState<string | null>(null);
   const appliedInitialMenu = useRef<string | null>(null);
-  const appliedDeepLink = useRef<number | null>(null);
+  const appliedDeepLink = useRef<string | null>(null);
   /** 刷新外壳：重新拉取菜单、表单与视图，再刷新当前页面数据。 */
   function refreshShell() {
     setStructureKey((current) => current + 1);
