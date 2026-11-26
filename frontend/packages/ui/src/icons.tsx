@@ -68,10 +68,10 @@ import {
   VideoCameraOutlined,
   WalletOutlined
 } from '@ant-design/icons';
-import { tokens } from '@daos/ui';
-import { Button, Input, Popover } from 'antd';
+import { Input, Popover } from 'antd';
 import { useMemo, useState } from 'react';
 import type { ComponentType, CSSProperties } from 'react';
+import { tokens } from './index';
 
 type IconComponent = ComponentType<{ style?: CSSProperties }>;
 
@@ -81,7 +81,8 @@ interface IconOption {
   Icon: IconComponent;
 }
 
-export const APP_ICON_OPTIONS: IconOption[] = [
+/** 通用图标注册表：图标键（antd Outlined 组件名）→ 中文展示名，供应用、页面菜单等各业务共用。 */
+const ICON_OPTIONS: IconOption[] = [
   { key: 'AppstoreOutlined', label: '应用', Icon: AppstoreOutlined },
   { key: 'HomeOutlined', label: '首页', Icon: HomeOutlined },
   { key: 'TeamOutlined', label: '团队', Icon: TeamOutlined },
@@ -152,9 +153,9 @@ export const APP_ICON_OPTIONS: IconOption[] = [
   { key: 'HeartOutlined', label: '健康', Icon: HeartOutlined }
 ];
 
-const ICON_MAP = new Map(APP_ICON_OPTIONS.map((option) => [option.key, option]));
+const ICON_MAP = new Map(ICON_OPTIONS.map((option) => [option.key, option]));
 
-/** 兼容早期写入的图标键，避免存量应用失去图标。 */
+/** 兼容早期写入的图标键，避免存量数据失去图标。 */
 const LEGACY_ICONS: Record<string, string> = {
   grid: 'AppstoreOutlined',
   users: 'TeamOutlined',
@@ -164,42 +165,17 @@ const LEGACY_ICONS: Record<string, string> = {
   bolt: 'ThunderboltOutlined'
 };
 
-function resolveIcon(icon?: string | null): IconComponent | null {
-  if (!icon) return null;
-  const key = LEGACY_ICONS[icon] ?? icon;
-  return ICON_MAP.get(key)?.Icon ?? null;
+function resolveOption(icon?: string | null): IconOption | undefined {
+  if (!icon) return undefined;
+  return ICON_MAP.get(LEGACY_ICONS[icon] ?? icon);
 }
 
-/** 图标名称提示：图标选择器与完成摘要共用同一份展示名。 */
+/** 图标展示名：选择器、表单与摘要共用同一份中文名。 */
 export function appIconLabel(icon?: string | null): string {
-  if (!icon) return '默认图标';
-  return ICON_MAP.get(LEGACY_ICONS[icon] ?? icon)?.label ?? '默认图标';
+  return resolveOption(icon)?.label ?? '默认图标';
 }
 
-/** 向导图标网格：与设计稿一致的 16 个常用业务图标（8 列 × 2 行）。 */
-const WIZARD_ICON_KEYS = [
-  'AppstoreOutlined',
-  'HomeOutlined',
-  'TeamOutlined',
-  'UserOutlined',
-  'ShopOutlined',
-  'ShoppingOutlined',
-  'ShoppingCartOutlined',
-  'DollarOutlined',
-  'FileTextOutlined',
-  'DatabaseOutlined',
-  'FormOutlined',
-  'AuditOutlined',
-  'CalendarOutlined',
-  'CheckSquareOutlined',
-  'BarChartOutlined',
-  'CustomerServiceOutlined'
-];
-
-export const WIZARD_ICON_OPTIONS: IconOption[] = WIZARD_ICON_KEYS.map(
-  (key) => ICON_MAP.get(key)
-).filter((option): option is IconOption => option !== undefined);
-
+/** 应用图标盒：圆角盒 + 图标字形，无图标时回退应用名首字。 */
 export function AppIcon({
   icon,
   name,
@@ -212,7 +188,7 @@ export function AppIcon({
   /** primary：主色浅底（工作台等）；neutral：灰底描边（应用卡等弱化场景）。 */
   variant?: 'primary' | 'neutral';
 }) {
-  const Glyph = resolveIcon(icon);
+  const option = resolveOption(icon);
   const neutral = variant === 'neutral';
   return (
     <div
@@ -230,8 +206,8 @@ export function AppIcon({
         flexShrink: 0
       }}
     >
-      {Glyph ? (
-        <Glyph style={{ fontSize: Math.round(size * 0.5) }} />
+      {option ? (
+        <option.Icon style={{ fontSize: Math.round(size * 0.5) }} />
       ) : (
         <span style={{ fontSize: Math.round(size * 0.4), fontWeight: 600 }}>
           {name.trim().charAt(0) || '应'}
@@ -241,150 +217,146 @@ export function AppIcon({
   );
 }
 
-/** 向导图标网格：8 列、44px 高按钮，选中态主色描边 + 浅底，下方展示当前图标名称。 */
-export function AppIconGrid({
+/**
+ * 通用图标选择器：方形图标按钮触发，弹出「通用图标」面板（搜索 + 10 列网格）。
+ * 图标值为注册表图标键，应用、页面菜单等业务复用同一套选择交互。
+ */
+export function IconPicker({
   value,
-  onChange
+  onChange,
+  size = 32,
+  disabled
 }: {
   value?: string;
   onChange?: (value: string) => void;
+  /** 触发按钮边长。 */
+  size?: number;
+  disabled?: boolean;
 }) {
-  const vars = {
-    '--daos-border': tokens.colorBorder,
-    '--daos-text-1': tokens.colorTextPrimary,
-    '--daos-text-2': tokens.colorTextSecondary,
-    '--daos-text-3': tokens.colorTextTertiary,
-    '--daos-surface': tokens.colorBgContainer,
-    '--daos-fill': tokens.colorFillTertiary,
-    '--daos-primary': tokens.colorPrimary,
-    '--daos-primary-bg': tokens.colorPrimaryBg,
-    '--daos-radius-sm': `${tokens.radiusSm}px`
-  } as CSSProperties;
-  return (
-    <div style={vars}>
-      <div className="daos-icogrid">
-        {WIZARD_ICON_OPTIONS.map((option) => {
-          const active = value === option.key;
-          const Icon = option.Icon;
-          return (
-            <button
-              key={option.key}
-              type="button"
-              className="daos-icobtn"
-              title={option.label}
-              aria-label={option.label}
-              aria-pressed={active}
-              onClick={() => onChange?.(option.key)}
-            >
-              <Icon style={{ fontSize: 20 }} />
-            </button>
-          );
-        })}
-      </div>
-      <div style={{ marginTop: 8, fontSize: tokens.fontSizeSm, color: tokens.colorTextSecondary }}>
-        当前图标
-        <span style={{ marginLeft: 4, color: tokens.colorTextPrimary, fontWeight: 500 }}>
-          {appIconLabel(value)}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-export function AppIconPicker({ value, onChange }: { value?: string; onChange?: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const selected = value ? ICON_MAP.get(value) : undefined;
+  const selected = resolveOption(value);
   const options = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    if (!keyword) return APP_ICON_OPTIONS;
-    return APP_ICON_OPTIONS.filter(
+    if (!keyword) return ICON_OPTIONS;
+    return ICON_OPTIONS.filter(
       (option) => option.label.includes(keyword) || option.key.toLowerCase().includes(keyword)
     );
   }, [query]);
 
-  function select(key: string) {
-    onChange?.(key);
-    setOpen(false);
-    setQuery('');
-  }
-
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <AppIcon icon={value} name={selected?.label ?? '应用'} size={32} />
-      <span style={{ fontSize: 13, color: tokens.colorTextSecondary }}>{selected?.label ?? '默认图标'}</span>
-      <Popover
-        trigger="click"
-        placement="bottomLeft"
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) setQuery('');
-        }}
-        content={
-          <div style={{ width: 276 }}>
-            <Input
-              allowClear
-              size="small"
-              placeholder="搜索图标名称"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(7, 30px)',
-                gap: 6,
-                maxHeight: 132,
-                overflowY: 'auto',
-                marginTop: 8
-              }}
-            >
-              {options.map((option) => {
-                const active = value === option.key;
-                const Icon = option.Icon;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    title={option.label}
-                    aria-label={option.label}
-                    aria-pressed={active}
-                    onClick={() => select(option.key)}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      padding: 0,
-                      borderRadius: 6,
-                      border: `1px solid ${active ? tokens.colorPrimary : tokens.colorBorder}`,
-                      background: active ? tokens.colorPrimaryBg : tokens.colorBgContainer,
-                      color: active ? tokens.colorPrimary : tokens.colorTextSecondary,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    <Icon style={{ fontSize: 15 }} />
-                  </button>
-                );
-              })}
-              {options.length === 0 ? (
-                <span style={{ gridColumn: '1 / -1', fontSize: 12, color: tokens.colorTextTertiary }}>
-                  没有匹配的图标
-                </span>
-              ) : null}
-            </div>
-            <div style={{ marginTop: 6, fontSize: 11, color: tokens.colorTextTertiary }}>
-              {query ? `匹配 ${options.length} 个图标` : `共 ${options.length} 个图标`}
-            </div>
+    <Popover
+      trigger="click"
+      placement="bottomLeft"
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery('');
+      }}
+      content={
+        <div style={{ width: 372 }}>
+          <Input
+            allowClear
+            size="small"
+            placeholder="搜索图标名称"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(10, 1fr)',
+              gap: 6,
+              marginTop: 8,
+              maxHeight: 232,
+              overflowY: 'auto'
+            }}
+          >
+            {options.map((option) => {
+              const active = selected?.key === option.key;
+              const Icon = option.Icon;
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  title={option.label}
+                  aria-label={option.label}
+                  aria-pressed={active}
+                  onClick={() => {
+                    onChange?.(option.key);
+                    setOpen(false);
+                    setQuery('');
+                  }}
+                  style={{
+                    height: 32,
+                    padding: 0,
+                    borderRadius: tokens.radiusSm,
+                    border: '1px solid transparent',
+                    background: active ? tokens.colorPrimaryBg : 'transparent',
+                    color: active ? tokens.colorPrimary : tokens.colorTextSecondary,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <Icon style={{ fontSize: 16 }} />
+                </button>
+              );
+            })}
+            {options.length === 0 ? (
+              <span style={{ gridColumn: '1 / -1', fontSize: tokens.fontSizeSm, color: tokens.colorTextTertiary }}>
+                没有匹配的图标
+              </span>
+            ) : null}
           </div>
-        }
+          <div
+            style={{
+              marginTop: 8,
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: tokens.fontSizeSm
+            }}
+          >
+            <span style={{ color: tokens.colorTextSecondary }}>
+              当前图标
+              <span style={{ marginLeft: 4, color: tokens.colorTextPrimary, fontWeight: 500 }}>
+                {appIconLabel(value)}
+              </span>
+            </span>
+            <span style={{ color: tokens.colorTextTertiary }}>
+              {query ? `匹配 ${options.length} 个图标` : `共 ${options.length} 个图标`}
+            </span>
+          </div>
+        </div>
+      }
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        title={selected ? `选择图标（当前：${selected.label}）` : '选择图标'}
+        aria-label={selected ? `选择图标（当前：${selected.label}）` : '选择图标'}
+        style={{
+          width: size,
+          height: size,
+          padding: 0,
+          borderRadius: tokens.radiusSm,
+          border: `1px solid ${open ? tokens.colorPrimary : tokens.colorBorder}`,
+          background: open ? tokens.colorPrimaryBg : tokens.colorBgContainer,
+          color: open ? tokens.colorPrimary : tokens.colorTextSecondary,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: disabled ? 'not-allowed' : 'pointer',
+          opacity: disabled ? 0.6 : 1
+        }}
       >
-        <Button size="small" type="link" style={{ paddingInline: 4 }}>
-          更换图标
-        </Button>
-      </Popover>
-    </div>
+        {selected ? (
+          <selected.Icon style={{ fontSize: Math.round(size * 0.55) }} />
+        ) : (
+          <AppstoreOutlined style={{ fontSize: Math.round(size * 0.55) }} />
+        )}
+      </button>
+    </Popover>
   );
 }

@@ -13,9 +13,8 @@ import {
   Typography
 } from 'antd';
 import { CanvasItemShell, PanelField, PanelInput, PanelNumber, PanelSelect } from '@daos/designer';
-import { EmptyState, ModalForm, requiredRule, tokens } from '@daos/ui';
+import { AppIcon, EmptyState, IconPicker, ModalForm, requiredRule, tokens } from '@daos/ui';
 import type { SchemaApp, SchemaForm, SchemaMenu, SchemaTable, SchemaView } from '@daos/metadata';
-import { AppIcon, AppIconPicker } from './appIcons';
 import {
   PAGE_BLOCK_LABELS,
   readBlocks,
@@ -284,7 +283,7 @@ export function PageDesigner({
                 />
 
                 <PanelField label="页面图标" layout="inline">
-                  <AppIconPicker
+                  <IconPicker
                     value={selected.menu.icon ?? undefined}
                     onChange={(icon) =>
                       patchMenu(selected.menu.id, (menu) => ({ ...menu, icon }))

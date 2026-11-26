@@ -6,7 +6,6 @@ import {
   Checkbox,
   Input,
   Modal,
-  Popover,
   Select,
   Switch,
   Typography
@@ -20,12 +19,15 @@ import {
   UploadOutlined
 } from '@ant-design/icons';
 import {
+  AppIcon,
   ErrorState,
   ForbiddenState,
+  IconPicker,
   LabeledSelect,
   PageHeader,
   SkeletonCard,
   StatusTag,
+  appIconLabel,
   tokens
 } from '@daos/ui';
 import { ApiError } from '@daos/sdk';
@@ -39,7 +41,6 @@ import {
   type QuotaUsage,
   type StorageModeValue
 } from './api';
-import { AppIcon, AppIconGrid, appIconLabel } from './appIcons';
 
 /**
  * 应用设置：基本信息 / 存储与共享 / 默认与配额 / 数据与元数据 / 危险区五段。
@@ -383,11 +384,19 @@ export function AppSettings({
 
           <div style={{ marginTop: 18 }}>
             <Field label="应用图标">
-              <IconPicker
-                value={form.icon ?? undefined}
-                disabled={archived}
-                onChange={(icon) => patch({ icon })}
-              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <IconPicker
+                  value={form.icon ?? undefined}
+                  disabled={archived}
+                  onChange={(icon) => patch({ icon })}
+                />
+                <span style={{ fontSize: tokens.fontSizeSm, color: tokens.colorTextSecondary }}>
+                  当前图标
+                  <span style={{ marginLeft: 4, color: tokens.colorTextPrimary, fontWeight: 500 }}>
+                    {appIconLabel(form.icon)}
+                  </span>
+                </span>
+              </div>
             </Field>
           </div>
 
@@ -846,60 +855,6 @@ function Hint({ children }: { children: ReactNode }) {
     >
       {children}
     </div>
-  );
-}
-
-function IconPicker({
-  value,
-  disabled,
-  onChange
-}: {
-  value?: string;
-  disabled?: boolean;
-  onChange: (icon: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover
-      trigger="click"
-      placement="bottomLeft"
-      open={open}
-      onOpenChange={setOpen}
-      content={
-        <div style={{ width: 424 }}>
-          <AppIconGrid
-            value={value}
-            onChange={(key) => {
-              onChange(key);
-              setOpen(false);
-            }}
-          />
-        </div>
-      }
-    >
-      <button
-        type="button"
-        disabled={disabled}
-        style={{
-          height: tokens.controlHeight,
-          padding: '0 12px 0 6px',
-          borderRadius: tokens.radiusSm,
-          border: `1px solid ${tokens.colorBorder}`,
-          background: tokens.colorBgContainer,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 8,
-          fontSize: tokens.fontSizeMd,
-          color: tokens.colorTextPrimary,
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          opacity: disabled ? 0.6 : 1
-        }}
-      >
-        <AppIcon icon={value} name="应用" size={26} variant="neutral" />
-        {appIconLabel(value)}
-        <span style={{ color: tokens.colorTextTertiary, fontSize: 10 }}>▼</span>
-      </button>
-    </Popover>
   );
 }
 

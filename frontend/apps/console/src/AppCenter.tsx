@@ -10,6 +10,7 @@ import {
   WarningOutlined
 } from '@ant-design/icons';
 import {
+  AppIcon,
   EmptyState,
   ErrorState,
   LabeledSelect,
@@ -19,7 +20,6 @@ import {
 } from '@daos/ui';
 import dayjs from 'dayjs';
 import { api, type AppSummary, type BusinessDomainView } from './api';
-import { AppIcon } from './appIcons';
 
 const MONO = tokens.fontFamilyMono;
 

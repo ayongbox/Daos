@@ -10,7 +10,7 @@ import {
   TableOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { EmptyState, tokens } from '@daos/ui';
+import { AppIcon, EmptyState, tokens } from '@daos/ui';
 import type { SchemaApp, SchemaTable } from '@daos/metadata';
 import {
   api,
@@ -20,7 +20,6 @@ import {
   type ReleaseView
 } from './api';
 import { AppHealthPanel, type HealthGroupKey } from './AppHealthPanel';
-import { AppIcon } from './appIcons';
 
 type Capability = 'model' | 'form' | 'view' | 'page' | 'runtime' | 'release';
 

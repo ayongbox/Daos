@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
+  AppIcon,
   DetailDrawer,
   EmptyState,
   ErrorState,
@@ -34,7 +35,6 @@ import {
   type ViewDetail,
   type ViewSummary
 } from './api';
-import { AppIcon } from './appIcons';
 import { FormRuntime } from './FormRuntime';
 import { readBlocks } from './pageLayout';
 import { RuntimeView } from './runtime/RuntimeView';

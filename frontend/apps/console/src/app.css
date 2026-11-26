@@ -84,44 +84,6 @@ body {
   opacity: 0;
 }
 
-/* 向导图标选择：8 列网格，44px 高按钮；颜色全部来自组件注入的令牌变量 */
-.daos-icogrid {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.daos-icobtn {
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--daos-border);
-  border-radius: var(--daos-radius-sm);
-  background: var(--daos-surface);
-  color: var(--daos-text-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: border-color 150ms ease-out, background 150ms ease-out, color 150ms ease-out;
-}
-
-.daos-icobtn:hover {
-  border-color: var(--daos-text-3);
-  background: var(--daos-fill);
-  color: var(--daos-text-1);
-}
-
-.daos-icobtn[aria-pressed='true'] {
-  border-color: var(--daos-primary);
-  background: var(--daos-primary-bg);
-  color: var(--daos-primary);
-}
-
-.daos-icobtn:focus-visible {
-  outline: 2px solid var(--daos-primary);
-  outline-offset: 1px;
-}
-
 /* ── 应用中心工具栏：筛选下拉（LabeledSelect）与搜索框交互态 ── */
 /* 色值由组件内联注入的 --dd-* 变量提供（源自 tokens），此处只定义交互态，不写死色值。 */
 .daos-dd-btn {

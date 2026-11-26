@@ -86,3 +86,6 @@ export * from './patterns';
 
 // 表单交互组件（弹窗表单），收敛各页 Modal + Form 提交样板。
 export * from './forms';
+
+// 通用图标体系（注册表 / 图标盒 / 图标选择器），供应用、页面菜单等各业务复用。
+export * from './icons';

@@ -17,7 +17,7 @@ import type {
   SchemaApp,
   SchemaTable
 } from '@daos/metadata';
-import { LabeledSelect, tokens } from '@daos/ui';
+import { AppIcon, IconPicker, LabeledSelect, appIconLabel, tokens } from '@daos/ui';
 import {
   api,
   errorText,
@@ -25,7 +25,6 @@ import {
   type BusinessDomainView,
   type FieldTypeTemplate
 } from './api';
-import { AppIcon, AppIconGrid, appIconLabel } from './appIcons';
 import { newField, newTable } from './schemaFactory';
 import { createForm } from './FormDesigner';
 import { createMenu, createView } from './ViewDesigner';
@@ -890,7 +889,15 @@ export function AppCreateWizard({
 
           <div style={{ marginBottom: 18 }}>
             <FieldLabel text="图标" />
-            <AppIconGrid value={icon} onChange={setIcon} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <IconPicker value={icon} onChange={setIcon} />
+              <span style={{ fontSize: tokens.fontSizeSm, color: tokens.colorTextSecondary }}>
+                当前图标
+                <span style={{ marginLeft: 4, color: tokens.colorTextPrimary, fontWeight: 500 }}>
+                  {appIconLabel(icon)}
+                </span>
+              </span>
+            </div>
           </div>
 
           <div>
