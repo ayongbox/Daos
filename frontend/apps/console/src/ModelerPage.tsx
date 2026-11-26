@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode
+} from 'react';
 import {
   App as AntApp,
   Avatar,
@@ -43,6 +50,7 @@ import { AppCreateWizard, type CreateSource } from './AppCreateWizard';
 import { AppPermissions } from './AppPermissions';
 import { AppRuntime, type RuntimeRecordDeepLink } from './AppRuntime';
 import { AppSettings } from './AppSettings';
+import { AppEditShell } from './AppEditShell';
 import { AppWorkbench } from './AppWorkbench';
 import type { HealthGroupKey } from './AppHealthPanel';
 import { CommandPalette } from './CommandPalette';
@@ -237,6 +245,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [searchSignal, setSearchSignal] = useState(0);
   const [releaseTab, setReleaseTab] = useState<ReleasePanelTab>('preflight');
   /** 保存草稿成功后递增，供 ModelCanvas 刷新迁移预览。 */
@@ -488,9 +497,36 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
   }));
   const summary = apps.find((app) => app.id === appId) ?? null;
   const issues = draft ? validateDraft(draft) : [];
+  // 应用编辑全部页面走独立壳（无左侧菜单、专属顶栏）；全局管理页保留 AppShell。
+  const inAppEdit = appId !== null && APP_SCOPED_KEYS.has(selectedKey);
 
   return (
-    <AppShell
+    <Shell
+      app={
+        inAppEdit && appId
+          ? {
+              appId,
+              appName: draft?.displayName ?? summary?.displayName ?? '应用',
+              capabilityLabel: selectedKey === 'home' ? undefined : NAV_LABELS[selectedKey],
+              fill: selectedKey === 'home',
+              versionsOpen,
+              onVersionsOpenChange: setVersionsOpen,
+              onBackToApps: () => switchApp(null),
+              onBackToHome: () => {
+                if (dirty && !window.confirm('当前草稿未保存，确认离开？')) return;
+                openSection('home');
+              },
+              onOpenSearch: () => setPaletteOpen(true),
+              onGoRelease: () => openRelease('history'),
+              onRefresh: () => {
+                refreshApps();
+                reloadDraft(appId).catch(showError);
+              },
+              displayName,
+              onLogout
+            }
+          : undefined
+      }
       title={
         <Space size={12} align="center">
           {/* 设计稿顶栏品牌字标：D·a（主色）·os，后接 1×24 竖分隔 */}
@@ -579,7 +615,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
         </Space>
       }
       toolbar={
-        selectedKey === 'apps' ? (
+        selectedKey === 'home' ? undefined : selectedKey === 'apps' ? (
           <AppCenterToolbar apps={apps} filters={appCenterFilters} focusSignal={searchSignal} />
         ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
@@ -607,7 +643,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
         )
       }
       status={
-        selectedKey === 'apps' ? (
+        selectedKey === 'home' ? undefined : selectedKey === 'apps' ? (
           <AppCenterStatus apps={apps} />
         ) : appId && draft ? (
           <>
@@ -726,6 +762,8 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
                   onOpenView={(viewId) => openSection('view', { viewId })}
                   onOpenPermission={() => openSection('app-perm')}
                   onOpenRelease={(tab) => openRelease(tab)}
+                  onOpenTasks={() => openSection('tasks')}
+                  onOpenVersions={() => setVersionsOpen(true)}
                   onRepairHealth={repairHealth}
                 />
               ) : selectedKey === 'form' ? (
@@ -821,6 +859,42 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
         onCreated={appCreated}
       />
 
-    </AppShell>
+    </Shell>
   );
+}
+
+/**
+ * 壳切换：传 app 时应用编辑页走 AppEditShell（独立顶栏、无左侧菜单，toolbar/status 为共享槽），
+ * 否则全局页走 AppShell。内容树只保留一份。
+ */
+function Shell({
+  app,
+  children,
+  ...global
+}: {
+  app?: {
+    appId: string;
+    appName: string;
+    capabilityLabel?: string;
+    fill?: boolean;
+    versionsOpen: boolean;
+    onVersionsOpenChange: (open: boolean) => void;
+    onBackToApps: () => void;
+    onBackToHome: () => void;
+    onOpenSearch: () => void;
+    onGoRelease: () => void;
+    onRefresh: () => void;
+    displayName?: string;
+    onLogout: () => void;
+  };
+  children: ReactNode;
+} & Omit<ComponentProps<typeof AppShell>, 'children'>) {
+  if (app) {
+    return (
+      <AppEditShell {...app} toolbar={global.toolbar} status={global.status}>
+        {children}
+      </AppEditShell>
+    );
+  }
+  return <AppShell {...(global as ComponentProps<typeof AppShell>)}>{children}</AppShell>;
 }

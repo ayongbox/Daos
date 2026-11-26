@@ -10,7 +10,7 @@ export type HealthGroupKey =
   | 'permissionIssues'
   | 'unpublishedChanges';
 
-const GROUPS: Array<{ key: HealthGroupKey; label: string; hint: string }> = [
+export const GROUPS: Array<{ key: HealthGroupKey; label: string; hint: string }> = [
   { key: 'unboundPages', label: '未绑定数据源的页面', hint: '页面指向的视图/表单缺失或已删除' },
   { key: 'invalidFieldRefs', label: '无效字段引用', hint: '字段、视图、公式等引用了已删除的字段' },
   { key: 'incompleteForms', label: '未完成表单', hint: '表单缺少字段或未绑定数据表' },
