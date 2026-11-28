@@ -41,11 +41,12 @@ interface AppPage {
   table: SchemaTable | null;
 }
 
-/** 左侧列表分节：分组节带 GROUP 菜单，「未分组」节 group 为 null。 */
+/** 左侧列表分节：分组节带 GROUP 菜单，「未分组」节 group 为 null；分组节可含二级子分组节。 */
 interface PageSection {
   key: string;
   group: SchemaMenu | null;
   pages: AppPage[];
+  subSections: PageSection[];
 }
 
 /** 「未分组」哨兵值：分组下拉的未分组选项与左侧未分组节共用。 */
@@ -139,7 +140,7 @@ export function PageDesigner({
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm] = Form.useForm<{ tableId: string; groupId?: string }>();
   const [groupCreateOpen, setGroupCreateOpen] = useState(false);
-  const [groupCreateForm] = Form.useForm<{ name: string }>();
+  const [groupCreateForm] = Form.useForm<{ name: string; parentId?: string }>();
   const [collapsedIds, setCollapsedIds] = useState<string[]>([]);
 
   // 深链：从工作台/健康检查定位到指定页面
@@ -180,16 +181,53 @@ export function PageDesigner({
     return groupId && groups.some((group) => group.id === groupId) ? groupId : null;
   }
 
+  /** 分组的父级分组：ext.groupId 指向自身或失效分组时视为顶级。 */
+  function parentOfGroup(group: SchemaMenu): SchemaMenu | null {
+    const parentId = menuGroupId(group);
+    if (!parentId || parentId === group.id) return null;
+    return groups.find((item) => item.id === parentId) ?? null;
+  }
+
+  // 两级分组：顶级分组 → 子分组 → 页面。超出两级的脏数据子分组提升为顶级。
+  const topLevelGroups: SchemaMenu[] = [];
+  const subGroupsOf = new Map<string, SchemaMenu[]>();
+  for (const group of groups) {
+    const parent = parentOfGroup(group);
+    if (parent && parentOfGroup(parent) === null) {
+      subGroupsOf.set(parent.id, [...(subGroupsOf.get(parent.id) ?? []), group]);
+    } else {
+      topLevelGroups.push(group);
+    }
+  }
+
   // 分组节按 sortOrder 升序排前面，「未分组」节排最后
-  const sections: PageSection[] = groups.map((group) => ({
+  const sections: PageSection[] = topLevelGroups.map((group) => ({
     key: group.id,
     group,
-    pages: pages.filter((page) => groupIdOf(page) === group.id)
+    pages: pages.filter((page) => groupIdOf(page) === group.id),
+    subSections: (subGroupsOf.get(group.id) ?? []).map((sub) => ({
+      key: sub.id,
+      group: sub,
+      pages: pages.filter((page) => groupIdOf(page) === sub.id),
+      subSections: []
+    }))
   }));
   const ungroupedPages = pages.filter((page) => groupIdOf(page) === null);
   if (ungroupedPages.length > 0) {
-    sections.push({ key: UNGROUPED_KEY, group: null, pages: ungroupedPages });
+    sections.push({ key: UNGROUPED_KEY, group: null, pages: ungroupedPages, subSections: [] });
   }
+
+  // 「所属分组」下拉选项：顶级分组 → 子分组（带父级前缀），未分组置顶。
+  const groupSelectOptions = [
+    { value: UNGROUPED_KEY, label: '未分组' },
+    ...topLevelGroups.flatMap((group) => [
+      { value: group.id, label: group.displayName },
+      ...(subGroupsOf.get(group.id) ?? []).map((sub) => ({
+        value: sub.id,
+        label: `${group.displayName} / ${sub.displayName}`
+      }))
+    ])
+  ];
   const blocks = selected
     ? readBlocks(selected.menu, {
         viewId: selected.view?.id,
@@ -307,9 +345,13 @@ export function PageDesigner({
     );
   }
 
-  /** 新建分组：创建 menuType='GROUP' 的菜单节点（无导航目标），并选中进入配置。 */
-  function createGroup(values: { name: string }) {
+  /** 新建分组：创建 menuType='GROUP' 的菜单节点（无导航目标），可挂在顶级分组下作子分组，并选中进入配置。 */
+  function createGroup(values: { name: string; parentId?: string }) {
     const timestamp = now();
+    const parent =
+      values.parentId && values.parentId !== UNGROUPED_KEY
+        ? topLevelGroups.find((group) => group.id === values.parentId)
+        : null;
     const group: SchemaMenu = {
       id: newId(),
       appId: app.id,
@@ -324,7 +366,7 @@ export function PageDesigner({
       sortOrder: (app.menus ?? []).length,
       visible: true,
       status: 'DRAFT',
-      ext: {},
+      ext: parent ? { groupId: parent.id } : {},
       createdBy: 'console',
       createdAt: timestamp,
       updatedBy: 'console',
@@ -339,11 +381,11 @@ export function PageDesigner({
     groupCreateForm.resetFields();
   }
 
-  /** 删除分组：软删除 GROUP 节点，并把其下叶子菜单的 ext.groupId 移除（移回未分组）。 */
+  /** 删除分组：软删除 GROUP 节点；其下页面移回「未分组」，子分组提升为顶级（清掉 ext.groupId）。 */
   function deleteGroup(group: SchemaMenu) {
     modal.confirm({
       title: `删除分组「${group.displayName}」？`,
-      content: '分组下的页面会移回「未分组」，页面本身不会被删除',
+      content: '分组下的页面会移回「未分组」，子分组会提升为顶级分组，页面本身不会被删除',
       okText: '删除',
       cancelText: '取消',
       okButtonProps: { danger: true },
@@ -403,6 +445,9 @@ export function PageDesigner({
             {sections.map((section) => {
               const collapsed = collapsedIds.includes(section.key);
               const active = section.group !== null && section.group.id === selectedMenuId;
+              const pageCount =
+                section.pages.length +
+                section.subSections.reduce((sum, sub) => sum + sub.pages.length, 0);
               return (
                 <div key={section.key}>
                   <div
@@ -441,7 +486,7 @@ export function PageDesigner({
                       <Typography.Text strong ellipsis style={{ flex: 1, minWidth: 0 }}>
                         {section.group ? section.group.displayName : '未分组'}
                       </Typography.Text>
-                      <Tag style={{ marginInlineEnd: 0 }}>{section.pages.length}</Tag>
+                      <Tag style={{ marginInlineEnd: 0 }}>{pageCount}</Tag>
                       <Typography.Text type="secondary">{collapsed ? '▸' : '▾'}</Typography.Text>
                     </button>
                     {section.group ? (
@@ -458,7 +503,7 @@ export function PageDesigner({
                       </Button>
                     ) : null}
                   </div>
-                  {collapsed ? null : section.pages.length === 0 ? (
+                  {collapsed ? null : section.pages.length === 0 && section.subSections.length === 0 ? (
                     <Typography.Text
                       type="secondary"
                       style={{ fontSize: 12, padding: '4px 10px', display: 'block' }}
@@ -475,6 +520,92 @@ export function PageDesigner({
                           onSelect={setSelectedMenuId}
                         />
                       ))}
+                      {section.subSections.map((sub) => {
+                        const subCollapsed = collapsedIds.includes(sub.key);
+                        const subActive = sub.group !== null && sub.group.id === selectedMenuId;
+                        return (
+                          <div key={sub.key} style={{ paddingLeft: 10 }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '4px 6px',
+                                borderRadius: tokens.radiusMd,
+                                background: subActive ? tokens.colorPrimaryBg : 'transparent'
+                              }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => toggleSection(sub.key)}
+                                style={{
+                                  flex: 1,
+                                  minWidth: 0,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                  padding: 0,
+                                  border: 'none',
+                                  background: 'transparent',
+                                  cursor: 'pointer',
+                                  textAlign: 'left'
+                                }}
+                              >
+                                {sub.group ? (
+                                  <AppIcon
+                                    icon={sub.group.icon}
+                                    name={sub.group.displayName}
+                                    size={20}
+                                  />
+                                ) : null}
+                                <Typography.Text ellipsis style={{ flex: 1, minWidth: 0 }}>
+                                  {sub.group ? sub.group.displayName : '子分组'}
+                                </Typography.Text>
+                                <Tag style={{ marginInlineEnd: 0 }}>{sub.pages.length}</Tag>
+                                <Typography.Text type="secondary">
+                                  {subCollapsed ? '▸' : '▾'}
+                                </Typography.Text>
+                              </button>
+                              {sub.group ? (
+                                <Button
+                                  size="small"
+                                  type="text"
+                                  onClick={() => {
+                                    if (!sub.group) return;
+                                    setSelectedMenuId(sub.group.id);
+                                    setSelectedBlockId(null);
+                                  }}
+                                >
+                                  配置
+                                </Button>
+                              ) : null}
+                            </div>
+                            {subCollapsed ? null : sub.pages.length === 0 ? (
+                              <Typography.Text
+                                type="secondary"
+                                style={{ fontSize: 12, padding: '4px 10px', display: 'block' }}
+                              >
+                                暂无页面
+                              </Typography.Text>
+                            ) : (
+                              <Space
+                                direction="vertical"
+                                style={{ width: '100%', marginTop: 4 }}
+                                size={4}
+                              >
+                                {sub.pages.map((page) => (
+                                  <PageListItem
+                                    key={page.menu.id}
+                                    page={page}
+                                    active={page.menu.id === selectedMenuId}
+                                    onSelect={setSelectedMenuId}
+                                  />
+                                ))}
+                              </Space>
+                            )}
+                          </div>
+                        );
+                      })}
                     </Space>
                   )}
                 </div>
@@ -508,6 +639,39 @@ export function PageDesigner({
                 onChange={(displayName) =>
                   patchMenu(selectedGroup.id, (menu) => ({ ...menu, displayName }))
                 }
+              />
+
+              <PanelSelect
+                label="上级分组"
+                layout="inline"
+                value={menuGroupId(selectedGroup) ?? UNGROUPED_KEY}
+                options={[
+                  { value: UNGROUPED_KEY, label: '顶级分组' },
+                  ...topLevelGroups
+                    .filter((group) => group.id !== selectedGroup.id)
+                    .map((group) => ({ value: group.id, label: group.displayName }))
+                ]}
+                onChange={(value) => {
+                  const parentId = value === UNGROUPED_KEY ? null : value;
+                  onChange({
+                    ...app,
+                    menus: (app.menus ?? []).map((menu) => {
+                      if (menu.id === selectedGroup.id) {
+                        const nextExt: Record<string, unknown> = { ...menu.ext };
+                        if (parentId) nextExt.groupId = parentId;
+                        else delete nextExt.groupId;
+                        return { ...menu, ext: nextExt };
+                      }
+                      // 本分组的子分组提升为顶级，避免出现三级嵌套
+                      if (menu.menuType === 'GROUP' && menuGroupId(menu) === selectedGroup.id) {
+                        const nextExt: Record<string, unknown> = { ...menu.ext };
+                        delete nextExt.groupId;
+                        return { ...menu, ext: nextExt };
+                      }
+                      return menu;
+                    })
+                  });
+                }}
               />
 
               <PanelField label="分组图标" layout="inline">
@@ -545,7 +709,7 @@ export function PageDesigner({
                 type="info"
                 showIcon
                 message="分组说明"
-                description="分组用于运行端侧栏的折叠归类；在页面配置里把「所属分组」指向本分组即可归入。"
+                description="分组用于运行端侧栏的折叠归类；在页面配置里把「所属分组」指向本分组（或其子分组）即可归入。分组只支持嵌套一层子分组。"
               />
             </Space>
           </Card>
@@ -604,10 +768,7 @@ export function PageDesigner({
                   label="所属分组"
                   layout="inline"
                   value={groupIdOf(selected) ?? UNGROUPED_KEY}
-                  options={[
-                    { value: UNGROUPED_KEY, label: '未分组' },
-                    ...groups.map((group) => ({ value: group.id, label: group.displayName }))
-                  ]}
+                  options={groupSelectOptions}
                   onChange={(groupId) =>
                     patchMenu(selected.menu.id, (menu) => {
                       if (groupId === UNGROUPED_KEY) {
@@ -889,13 +1050,7 @@ export function PageDesigner({
             />
           </Form.Item>
           <Form.Item name="groupId">
-            <PanelSelect
-              label="所属分组"
-              options={[
-                { value: UNGROUPED_KEY, label: '未分组' },
-                ...groups.map((group) => ({ value: group.id, label: group.displayName }))
-              ]}
-            />
+            <PanelSelect label="所属分组" options={groupSelectOptions} />
           </Form.Item>
       </ModalForm>
 
@@ -906,9 +1061,19 @@ export function PageDesigner({
         form={groupCreateForm}
         onSubmit={createGroup}
         onCancel={() => setGroupCreateOpen(false)}
+        initialValues={{ parentId: UNGROUPED_KEY }}
       >
           <Form.Item name="name" label="分组名称" rules={[requiredRule('请输入分组名称')]}>
             <Input placeholder="如：订单管理" maxLength={32} />
+          </Form.Item>
+          <Form.Item name="parentId">
+            <PanelSelect
+              label="上级分组"
+              options={[
+                { value: UNGROUPED_KEY, label: '顶级分组' },
+                ...topLevelGroups.map((group) => ({ value: group.id, label: group.displayName }))
+              ]}
+            />
           </Form.Item>
       </ModalForm>
     </div>

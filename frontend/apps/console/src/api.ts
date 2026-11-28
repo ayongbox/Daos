@@ -475,7 +475,7 @@ export interface MenuSummary {
   targetCode?: string | null;
   formCode?: string | null;
   layout?: PageLayout | null;
-  /** 叶子菜单归属的分组菜单 id（ext.groupId）；分组节点与未分组菜单为 null。 */
+  /** 菜单归属的父级分组 id（ext.groupId）：叶子=所在分组，子分组=父分组；顶级分组与未分组菜单为 null。 */
   groupId?: string | null;
 }
 

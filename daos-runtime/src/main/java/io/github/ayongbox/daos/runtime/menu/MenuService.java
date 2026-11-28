@@ -2,7 +2,6 @@ package io.github.ayongbox.daos.runtime.menu;
 
 import io.github.ayongbox.daos.core.metadata.common.MetadataStatus;
 import io.github.ayongbox.daos.core.metadata.form.SchemaForm;
-import io.github.ayongbox.daos.core.metadata.menu.MenuType;
 import io.github.ayongbox.daos.core.metadata.menu.SchemaMenu;
 import io.github.ayongbox.daos.core.metadata.view.SchemaView;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
@@ -47,11 +46,8 @@ public final class MenuService {
                 .toList();
     }
 
-    /** 叶子菜单的归属分组（ext.groupId）；分组节点自身与未分组菜单返回 null。 */
+    /** 菜单归属的父级分组（ext.groupId）：叶子=所在分组，子分组=父分组；顶级分组与未分组菜单返回 null。 */
     private static String groupIdOf(SchemaMenu menu) {
-        if (menu.menuType() == MenuType.GROUP) {
-            return null;
-        }
         Object groupId = menu.ext().get("groupId");
         return groupId instanceof String value && !value.isBlank() ? value : null;
     }
@@ -143,7 +139,7 @@ public final class MenuService {
             String targetCode,
             String formCode,
             Map<String, Object> layout,
-            /** 叶子菜单归属的分组菜单 id（ext.groupId）；分组节点与未分组菜单为 null。 */
+            /** 菜单归属的父级分组 id（ext.groupId）：叶子=所在分组，子分组=父分组；顶级分组与未分组菜单为 null。 */
             String groupId) {
 
         public MenuSummary(

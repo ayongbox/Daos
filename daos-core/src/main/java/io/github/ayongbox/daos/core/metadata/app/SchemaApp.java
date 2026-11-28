@@ -11,6 +11,7 @@ import io.github.ayongbox.daos.core.metadata.permission.SchemaPermission;
 import io.github.ayongbox.daos.core.metadata.table.SchemaTable;
 import io.github.ayongbox.daos.core.metadata.view.SchemaView;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -344,10 +345,13 @@ public record SchemaApp(
         Set<String> tableIds = tables.stream().map(SchemaTable::id).collect(HashSet::new, Set::add, Set::addAll);
         Set<String> formIds = forms.stream().map(SchemaForm::id).collect(HashSet::new, Set::add, Set::addAll);
         Set<String> viewIds = views.stream().map(SchemaView::id).collect(HashSet::new, Set::add, Set::addAll);
-        Set<String> groupIds = menus.stream()
-                .filter(menu -> menu.menuType() == MenuType.GROUP && !menu.deleted())
-                .map(SchemaMenu::id)
-                .collect(HashSet::new, Set::add, Set::addAll);
+        Map<String, SchemaMenu> groupById = new HashMap<>();
+        for (SchemaMenu menu : menus) {
+            if (menu.menuType() == MenuType.GROUP && !menu.deleted()) {
+                groupById.put(menu.id(), menu);
+            }
+        }
+        Set<String> groupIds = groupById.keySet();
 
         for (SchemaMenu menu : menus) {
             if (!Objects.equals(id, menu.appId())) {
@@ -376,13 +380,22 @@ public record SchemaApp(
                         "菜单 " + menu.code() + " 指向不存在的" + menu.menuType() + ": " + menu.targetId());
             }
 
-            // 叶子菜单的 ext.groupId（若存在）必须指向应用内的分组节点。
-            if (menu.menuType() != MenuType.GROUP
-                    && menu.ext().get("groupId") instanceof String groupId
-                    && !groupId.isBlank()
-                    && !groupIds.contains(groupId)) {
-                throw new IllegalArgumentException(
-                        "菜单 " + menu.code() + " 归属的分组不存在: " + groupId);
+            // ext.groupId（若存在）必须指向应用内的分组节点：叶子挂在分组下，子分组只允许挂在顶级分组下（两级）。
+            if (menu.ext().get("groupId") instanceof String groupId
+                    && !groupId.isBlank()) {
+                if (!groupIds.contains(groupId)) {
+                    throw new IllegalArgumentException(
+                            "菜单 " + menu.code() + " 归属的分组不存在: " + groupId);
+                }
+                if (menu.menuType() == MenuType.GROUP) {
+                    SchemaMenu parent = groupById.get(groupId);
+                    boolean parentIsTopLevel = parent != null
+                            && !(parent.ext().get("groupId") instanceof String parentGroupId && !parentGroupId.isBlank());
+                    if (!parentIsTopLevel) {
+                        throw new IllegalArgumentException(
+                                "分组 " + menu.code() + " 只能挂在顶级分组下: " + groupId);
+                    }
+                }
             }
         }
     }

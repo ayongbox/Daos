@@ -154,7 +154,8 @@ export function draftMenuList(draft: SchemaApp): MenuSummary[] {
           targetCode: null,
           formCode: null,
           layout: null,
-          groupId: null
+          groupId:
+            typeof menu.ext?.groupId === 'string' && menu.ext.groupId ? menu.ext.groupId : null
         };
       }
       const view =
@@ -376,22 +377,46 @@ export interface MenuGroupNode {
   icon?: string | null;
   synthetic: boolean;
   items: MenuSummary[];
+  /** 二级子分组（分组只允许嵌套一层）。 */
+  subGroups: MenuGroupNode[];
 }
 
 /**
- * 把菜单列表按分组节点归组，保持传入顺序：
- * 叶子经 ext.groupId 归属 GROUP 节点；无归属或归属已失效的叶子进「未分组」合成分组。
+ * 把菜单列表按两级分组归组（顶级分组 → 子分组 → 叶子），保持传入顺序：
+ * 叶子与子分组都经 ext.groupId 归属父级；无归属或归属已失效的叶子进「未分组」合成分组；
+ * 超出两级的脏数据子分组提升为顶级分组，保证每个节点只渲染一次。
  */
 export function buildMenuGroups(menus: MenuSummary[]): MenuGroupNode[] {
   const groups = menus.filter((menu) => menu.menuType === 'GROUP');
   const leaves = menus.filter((menu) => menu.menuType !== 'GROUP');
-  const nodes: MenuGroupNode[] = groups.map((group) => ({
+  const byId = new Map(groups.map((group) => [group.menuId, group]));
+  const parentOf = (group: MenuSummary): MenuSummary | null => {
+    if (!group.groupId || group.groupId === group.menuId) return null;
+    return byId.get(group.groupId) ?? null;
+  };
+  const topLevel: MenuSummary[] = [];
+  const subGroupsOf = new Map<string, MenuSummary[]>();
+  for (const group of groups) {
+    const parent = parentOf(group);
+    // 只有父级是顶级分组时才作子分组（两级），其余（含循环引用脏数据）提升为顶级。
+    if (parent && parentOf(parent) === null) {
+      subGroupsOf.set(parent.menuId, [...(subGroupsOf.get(parent.menuId) ?? []), group]);
+    } else {
+      topLevel.push(group);
+    }
+  }
+  const itemsOf = (groupId: string) => leaves.filter((menu) => menu.groupId === groupId);
+  const nodeOf = (group: MenuSummary, subGroups: MenuGroupNode[]): MenuGroupNode => ({
     groupId: group.menuId,
     displayName: group.displayName,
     icon: group.icon,
     synthetic: false,
-    items: leaves.filter((menu) => menu.groupId === group.menuId)
-  }));
+    items: itemsOf(group.menuId),
+    subGroups
+  });
+  const nodes: MenuGroupNode[] = topLevel.map((group) =>
+    nodeOf(group, (subGroupsOf.get(group.menuId) ?? []).map((sub) => nodeOf(sub, [])))
+  );
   const known = new Set(groups.map((group) => group.menuId));
   const ungrouped = leaves.filter((menu) => !menu.groupId || !known.has(menu.groupId));
   if (ungrouped.length > 0) {
@@ -400,7 +425,8 @@ export function buildMenuGroups(menus: MenuSummary[]): MenuGroupNode[] {
       displayName: '未分组',
       icon: null,
       synthetic: true,
-      items: ungrouped
+      items: ungrouped,
+      subGroups: []
     });
   }
   return nodes;
@@ -421,12 +447,16 @@ function RunNav({
 }) {
   const [keyword, setKeyword] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const matchKeyword = (item: MenuSummary) => item.displayName.includes(keyword.trim());
   const filtered = groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.displayName.includes(keyword.trim()))
+      items: group.items.filter(matchKeyword),
+      subGroups: group.subGroups
+        .map((sub) => ({ ...sub, items: sub.items.filter(matchKeyword) }))
+        .filter((sub) => sub.items.length > 0)
     }))
-    .filter((group) => group.items.length > 0);
+    .filter((group) => group.items.length > 0 || group.subGroups.length > 0);
   // 没有真实分组时整棵树平铺，不渲染分组头。
   const flat = groups.every((group) => group.synthetic);
 
@@ -469,6 +499,46 @@ function RunNav({
     );
   }
 
+  function renderHeader(group: MenuGroupNode, count: number, indent: number) {
+    const isCollapsed = collapsed[group.groupId] ?? false;
+    return (
+      <button
+        type="button"
+        onClick={() => setCollapsed((current) => ({ ...current, [group.groupId]: !isCollapsed }))}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: `6px 8px 6px ${8 + indent}px`,
+          border: 'none',
+          borderRadius: tokens.radiusSm,
+          background: 'transparent',
+          cursor: 'pointer',
+          textAlign: 'left',
+          color: tokens.colorTextSecondaryStrong,
+          fontSize: 12,
+          fontWeight: 500
+        }}
+      >
+        {isCollapsed ? <RightOutlined style={{ fontSize: 10 }} /> : <DownOutlined style={{ fontSize: 10 }} />}
+        {group.icon ? <AppIcon icon={group.icon} name={group.displayName} size={16} /> : null}
+        <span
+          style={{
+            flex: 1,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {group.displayName}
+        </span>
+        <span>{count}</span>
+      </button>
+    );
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div style={{ padding: 12 }}>
@@ -483,51 +553,32 @@ function RunNav({
       </div>
       <div style={{ flex: 1, overflow: 'auto', padding: '0 8px 12px' }}>
         {filtered.map((group) => {
-          const body = group.items.map(renderItem);
+          const total =
+            group.items.length +
+            group.subGroups.reduce((sum, sub) => sum + sub.items.length, 0);
+          const body = (
+            <>
+              {group.items.map(renderItem)}
+              {group.subGroups.map((sub) => {
+                const subCollapsed = collapsed[sub.groupId] ?? false;
+                return (
+                  <div key={sub.groupId} style={{ marginTop: 2 }}>
+                    {renderHeader(sub, sub.items.length, 14)}
+                    {subCollapsed ? null : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {sub.items.map(renderItem)}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </>
+          );
           if (flat) return <div key={group.groupId}>{body}</div>;
           const isCollapsed = collapsed[group.groupId] ?? false;
           return (
             <div key={group.groupId} style={{ marginBottom: 8 }}>
-              <button
-                type="button"
-                onClick={() =>
-                  setCollapsed((current) => ({ ...current, [group.groupId]: !isCollapsed }))
-                }
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '6px 8px',
-                  border: 'none',
-                  borderRadius: tokens.radiusSm,
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  color: tokens.colorTextSecondaryStrong,
-                  fontSize: 12,
-                  fontWeight: 500
-                }}
-              >
-                {isCollapsed ? (
-                  <RightOutlined style={{ fontSize: 10 }} />
-                ) : (
-                  <DownOutlined style={{ fontSize: 10 }} />
-                )}
-                {group.icon ? <AppIcon icon={group.icon} name={group.displayName} size={16} /> : null}
-                <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  {group.displayName}
-                </span>
-                <span>{group.items.length}</span>
-              </button>
+              {renderHeader(group, total, 0)}
               {isCollapsed ? null : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{body}</div>
               )}
