@@ -533,15 +533,14 @@ export function FormDesigner({
   }
 
   return (
-    <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {/* 工具栏 */}
       <div
         style={{
           flex: 'none',
           height: 48,
           background: tokens.colorBgContainer,
-          border: `1px solid ${tokens.colorBorder}`,
-          borderRadius: tokens.radiusMd,
+          borderBottom: `1px solid ${tokens.colorBorder}`,
           display: 'flex',
           alignItems: 'center',
           gap: 8,
@@ -668,7 +667,7 @@ export function FormDesigner({
       </div>
 
       {/* 主行：组件面板 | 画布 | 检查器 */}
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 12 }}>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <FormPalette
           table={table}
           usedFieldIds={new Set((form?.fields ?? []).map((item) => item.fieldId).filter(Boolean) as string[])}
@@ -698,7 +697,6 @@ export function FormDesigner({
               alignItems: 'center',
               justifyContent: 'center',
               background: tokens.colorFillTertiary,
-              borderRadius: tokens.radiusMd,
               fontSize: 13,
               color: tokens.colorTextTertiary
             }}

@@ -571,7 +571,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
               appId,
               appName: draft?.displayName ?? summary?.displayName ?? '应用',
               capabilityLabel: selectedKey === 'home' ? undefined : NAV_LABELS[selectedKey],
-              fill: selectedKey === 'home',
+              fill: selectedKey === 'home' || selectedKey === 'form',
               versionsOpen,
               onVersionsOpenChange: setVersionsOpen,
               onBackToApps: () => switchApp(null),

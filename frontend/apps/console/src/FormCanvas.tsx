@@ -385,7 +385,6 @@ export function FormCanvas({
         backgroundImage: `radial-gradient(circle, ${tokens.colorCanvasDot} 1px, transparent 1px)`,
         backgroundSize: '12px 12px',
         backgroundPosition: '6px 6px',
-        borderRadius: tokens.radiusMd,
         overflow: 'auto',
         display: 'flex',
         flexDirection: 'column',

@@ -176,9 +176,7 @@ export function FormInspector({
         width: 300,
         flex: 'none',
         background: tokens.colorBgContainer,
-        border: `1px solid ${tokens.colorBorder}`,
-        borderRadius: tokens.radiusMd,
-        boxShadow: tokens.shadowSecondary,
+        borderLeft: `1px solid ${tokens.colorBorder}`,
         display: 'flex',
         flexDirection: 'column',
         minHeight: 0
