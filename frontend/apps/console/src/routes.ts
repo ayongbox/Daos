@@ -72,14 +72,14 @@ const GLOBAL_PATHS: Record<string, NavKey> = {
   '/admin/audit': 'admin-audit'
 };
 
-/** 应用内页面的末段 path → NavKey（空串 = 工作台）。 */
+/** 应用内页面的末段 path → NavKey（空串 = 预览与运行：设计完成后使用时间最长，占裸地址）。 */
 const APP_SEGMENTS: Record<string, NavKey> = {
-  '': 'home',
+  '': 'runtime',
+  workbench: 'home',
   model: 'model',
   forms: 'form',
   views: 'view',
   pages: 'page',
-  run: 'runtime',
   releases: 'release',
   permissions: 'app-perm',
   settings: 'app-setting',
@@ -98,12 +98,12 @@ const SEGMENT_BY_KEY: Record<NavKey, string | null> = {
   'admin-auth': null,
   'admin-api-keys': null,
   'admin-audit': null,
-  home: '',
+  home: 'workbench',
   model: 'model',
   form: 'forms',
   view: 'views',
   page: 'pages',
-  runtime: 'run',
+  runtime: '',
   release: 'releases',
   'app-perm': 'permissions',
   'app-setting': 'settings',
