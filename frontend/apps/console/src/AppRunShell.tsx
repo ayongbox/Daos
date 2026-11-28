@@ -14,6 +14,19 @@ interface RunTargetResolved {
 }
 
 /**
+ * 把 URL 尾段消歧为定位目标（未分组页面省略分组段）：
+ * 1 段=页面；2 段=首段是分组则「分组+页面」，否则「页面+视图」；3 段=分组+页面+视图。
+ */
+function resolveRunTail(menus: MenuSummary[], tail: readonly string[]): RunTarget {
+  const [first, second, third] = tail;
+  if (!first) return {};
+  if (!second) return { menuId: first };
+  if (third) return { groupId: first, menuId: second, viewId: third };
+  const isGroup = menus.some((menu) => menu.menuType === 'GROUP' && menu.menuId === first);
+  return isGroup ? { groupId: first, menuId: second } : { menuId: first, viewId: second };
+}
+
+/**
  * 解析 URL 指向的菜单，缺省/失效时自动分配默认分组/页面/视图：
  * 分组段缺失或失效取叶子所属分组，否则取 DEFAULT_GROUP_ID；
  * 纯视图页补齐视图段（默认视图 = 菜单绑定视图），其余页面不留视图段。
@@ -21,7 +34,7 @@ interface RunTargetResolved {
 function resolveRunTarget(
   menus: MenuSummary[],
   views: ViewSummary[],
-  url: { groupId: string | null; menuId: string | null; viewId: string | null }
+  url: RunTarget
 ): RunTargetResolved | null {
   const leaves = menus.filter((menu) => menu.menuType !== 'GROUP');
   const current = url.menuId ? leaves.find((menu) => menu.menuId === url.menuId) : undefined;
@@ -44,7 +57,7 @@ function resolveRunTarget(
   return { groupId, menuId: target.menuId, viewId };
 }
 
-/** 独立运行外壳：脱离控制台布局，只展示已发布内容（/app/:appId/:groupId/:menuId/:viewId?）。 */
+/** 独立运行外壳：脱离控制台布局，只展示已发布内容（/app/:appId[/:groupId]/:menuId/:viewId?）。 */
 export function AppRunShell({
   displayName,
   onLogout
@@ -115,11 +128,7 @@ export function AppRunShell({
   }, [appId, reloadSeq]);
 
   const resolved = menus
-    ? resolveRunTarget(menus, views, {
-        groupId: route?.groupId ?? null,
-        menuId: route?.menuId ?? null,
-        viewId: route?.viewId ?? null
-      })
+    ? resolveRunTarget(menus, views, resolveRunTail(menus, route?.runTail ?? []))
     : null;
 
   // 深链 query（任务中心定位记录）：跟随当前 URL。
@@ -158,16 +167,15 @@ export function AppRunShell({
 
   function handleSelectMenu(menuId: string) {
     if (!menus) return;
-    const next = resolveRunTarget(menus, views, { groupId: null, menuId, viewId: null });
+    const next = resolveRunTarget(menus, views, { menuId });
     if (next) navigate(targetPath(next));
   }
 
   function handleSelectView(viewId: string | null) {
     if (!menus || !resolved) return;
     const next = resolveRunTarget(menus, views, {
-      groupId: null,
       menuId: resolved.menuId,
-      viewId
+      viewId: viewId ?? undefined
     });
     if (next) navigate(targetPath(next));
   }

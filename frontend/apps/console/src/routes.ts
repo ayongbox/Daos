@@ -55,15 +55,14 @@ export interface ParsedRoute {
   key: NavKey;
   appId: string | null;
   query: RouteQuery;
-  /** 运行态分组段（仅 key='run'）：/app/:appId/:groupId/...；未给时为 null，由运行外壳自动分配。 */
-  groupId: string | null;
-  /** 运行态页面段（仅 key='run'）：菜单（页面/表单）id；未给时为 null，由运行外壳自动分配。 */
-  menuId: string | null;
-  /** 运行态视图段（仅 key='run'）：页面内当前视图 id；可缺省走页面默认视图。 */
-  viewId: string | null;
+  /**
+   * 运行态路径尾段（仅 key='run'）：appId 之后的 0~3 段。未分组页面省略分组段：
+   * 1 段=页面；2 段=「分组+页面」或「页面+视图」（歧义由运行外壳按菜单数据消歧）；3 段=分组+页面+视图。
+   */
+  runTail: string[] | null;
 }
 
-/** 无分组菜单在运行态 URL 中的合成分组 id（前端渲染为「未分组」）。 */
+/** 无分组菜单的合成分组 id：仅前端侧栏渲染为「未分组」，不进运行态 URL（未分组页面省略分组段）。 */
 export const DEFAULT_GROUP_ID = 'default';
 
 const RUN_ROOT = '/app';
@@ -155,14 +154,17 @@ export interface RunTarget {
 }
 
 /**
- * 构造运行态地址：/app/:appId/:groupId/:menuId/:viewId?。
- * 只给 appId 时返回裸地址 /app/:appId，由运行外壳自动分配默认分组/页面/视图。
+ * 构造运行态地址：/app/:appId[/:groupId]/:menuId/:viewId?。
+ * 未分组页面省略分组段（DEFAULT_GROUP_ID 只用于侧栏合成，不写进 URL）；
+ * 只给 appId 时返回裸地址 /app/:appId，由运行外壳自动分配默认页面/视图。
  * 深链（table/record/approval）以 query 附带。
  */
 export function buildRunPath(appId: string, target: RunTarget = {}): string {
   const segments = [RUN_ROOT, encodeURIComponent(appId)];
   if (target.menuId) {
-    segments.push(encodeURIComponent(target.groupId || DEFAULT_GROUP_ID));
+    if (target.groupId && target.groupId !== DEFAULT_GROUP_ID) {
+      segments.push(encodeURIComponent(target.groupId));
+    }
     segments.push(encodeURIComponent(target.menuId));
     if (target.viewId) {
       segments.push(encodeURIComponent(target.viewId));
@@ -217,7 +219,7 @@ export function parseRoute(location: { pathname: string; search: string }): Pars
   const query = parseQueryParams(new URLSearchParams(location.search));
   const segments = rawPath.split('/').filter(Boolean).map((segment) => decodeURIComponent(segment));
 
-  // 运行态：/app/:appId/:groupId?/:menuId?/:viewId?
+  // 运行态：/app/:appId[/:groupId]/:menuId/:viewId?（未分组页面无分组段，2 尾段歧义由运行外壳消歧）
   if (segments[0] === 'app') {
     if (segments.length < 2 || !segments[1] || segments.length > 5) {
       return null;
@@ -225,10 +227,8 @@ export function parseRoute(location: { pathname: string; search: string }): Pars
     return {
       key: 'run',
       appId: segments[1] ?? '',
-      groupId: segments[2] ?? null,
-      menuId: segments[3] ?? null,
-      viewId: segments[4] ?? null,
-      query: runQuery(query)
+      query: runQuery(query),
+      runTail: segments.slice(2)
     };
   }
 
@@ -236,7 +236,7 @@ export function parseRoute(location: { pathname: string; search: string }): Pars
   if (segments[0] !== 'apps' || !segments[1]) {
     const globalKey = GLOBAL_PATHS[rawPath] ?? (rawPath === '/' ? 'apps' : null);
     if (!globalKey) return null;
-    return { key: globalKey, appId: null, query, groupId: null, menuId: null, viewId: null };
+    return { key: globalKey, appId: null, query, runTail: null };
   }
 
   const appId = segments[1] ?? '';
@@ -246,10 +246,8 @@ export function parseRoute(location: { pathname: string; search: string }): Pars
     return {
       key: 'run',
       appId,
-      groupId: null,
-      menuId: null,
-      viewId: null,
-      query: runQuery(query)
+      query: runQuery(query),
+      runTail: []
     };
   }
 
@@ -257,7 +255,7 @@ export function parseRoute(location: { pathname: string; search: string }): Pars
   if (!key || segments.length > 3) {
     return null;
   }
-  return { key, appId, query, groupId: null, menuId: null, viewId: null };
+  return { key, appId, query, runTail: null };
 }
 
 /**
