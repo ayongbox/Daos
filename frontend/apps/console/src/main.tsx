@@ -1,7 +1,7 @@
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App as AntApp } from 'antd';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@daos/app-shell';
 import { SkeletonCard } from '@daos/ui';
 import './app.css';
@@ -40,6 +40,23 @@ function Console() {
     tokenStore.get() ? 'checking' : 'anonymous'
   );
   const [displayName, setDisplayName] = useState<string>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isLoginPath = location.pathname === '/login';
+  const nextTarget = new URLSearchParams(location.search).get('next');
+
+  // 未登录：统一跳到登录页 /login，并用 next 记住来时地址（登录后原位恢复）。
+  useEffect(() => {
+    if (auth !== 'anonymous' || isLoginPath) return;
+    const target = location.pathname === '/' ? '/apps' : location.pathname + location.search;
+    navigate(`/login?next=${encodeURIComponent(target)}`, { replace: true });
+  }, [auth, isLoginPath, location, navigate]);
+
+  // 已登录访问登录页：回目标页（缺省应用列表）。
+  useEffect(() => {
+    if (auth !== 'authenticated' || !isLoginPath) return;
+    navigate(nextTarget && nextTarget.startsWith('/') ? nextTarget : '/apps', { replace: true });
+  }, [auth, isLoginPath, nextTarget, navigate]);
 
   useEffect(() => {
     const expire = () => {
@@ -89,9 +106,13 @@ function Console() {
         <Suspense fallback={loadingShell()}>
           {auth === 'checking' ? (
             loadingShell()
+          ) : isLoginPath ? (
+            // 已登录访问 /login 时上方 effect 会立即回跳，这里短暂渲染登录页。
+            <LoginPage onLoggedIn={() => setAuth('authenticated')} />
           ) : auth === 'authenticated' ? (
             <ModelerPage onLogout={logout} displayName={displayName} />
           ) : (
+            // 未登录的其他地址：effect 正在跳 /login，先渲染登录页避免骨架屏闪烁。
             <LoginPage onLoggedIn={() => setAuth('authenticated')} />
           )}
         </Suspense>
