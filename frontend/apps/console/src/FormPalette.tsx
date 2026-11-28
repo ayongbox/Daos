@@ -5,18 +5,23 @@
 import { useMemo, useState } from 'react';
 import { Input, Tooltip } from 'antd';
 import {
+  ApartmentOutlined,
   BarChartOutlined,
   CalendarOutlined,
   ControlOutlined,
   DollarOutlined,
   DownOutlined,
+  EnvironmentOutlined,
   FontSizeOutlined,
   FunctionOutlined,
   LinkOutlined,
   NumberOutlined,
   PaperClipOutlined,
+  PercentageOutlined,
   ProfileOutlined,
+  QrcodeOutlined,
   SearchOutlined,
+  StarOutlined,
   TableOutlined,
   UserOutlined
 } from '@ant-design/icons';
@@ -41,7 +46,12 @@ const BASIC_ITEMS: PaletteComponentItem[] = [
   { component: 'select', label: '下拉选择', icon: <DownOutlined />, candidates: ['select', 'multi_select', 'boolean'] },
   { component: 'switch', label: '开关', icon: <ControlOutlined />, candidates: ['boolean'] },
   { component: 'member', label: '成员', icon: <UserOutlined />, candidates: ['member', 'member_multi', 'department', 'department_multi'] },
-  { component: 'attachment', label: '附件', icon: <PaperClipOutlined />, candidates: ['attachment'] }
+  { component: 'attachment', label: '附件', icon: <PaperClipOutlined />, candidates: ['attachment'] },
+  { component: 'relation', label: '关联记录', icon: <ApartmentOutlined />, candidates: ['relation'] },
+  { component: 'rating', label: '评分', icon: <StarOutlined />, candidates: ['rating'] },
+  { component: 'progress', label: '进度', icon: <PercentageOutlined />, candidates: ['progress'] },
+  { component: 'location', label: '地理位置', icon: <EnvironmentOutlined />, candidates: ['location'] },
+  { component: 'barcode', label: '条码 / 二维码', icon: <QrcodeOutlined />, candidates: ['barcode'] }
 ];
 
 const LAYOUT_ITEMS: PaletteComponentItem[] = [
@@ -54,13 +64,17 @@ const LAYOUT_ITEMS: PaletteComponentItem[] = [
 /** 已绑定字段行的类型图标（设计稿 .trow 前缀图标，按族映射）。 */
 function typeIcon(type: SchemaField['logicalType']) {
   if (type === 'auto_number' || type === 'number') return <NumberOutlined />;
-  if (['decimal', 'currency', 'percent', 'rating', 'progress'].includes(type)) return <DollarOutlined />;
+  if (type === 'decimal') return <DollarOutlined />;
   if (['date', 'datetime'].includes(type)) return <CalendarOutlined />;
   if (['select', 'multi_select', 'boolean'].includes(type)) return <DownOutlined />;
   if (['member', 'member_multi', 'department', 'department_multi'].includes(type)) return <UserOutlined />;
-  if (['relation', 'lookup', 'rollup'].includes(type)) return <LinkOutlined />;
+  if (['relation', 'rollup'].includes(type)) return <LinkOutlined />;
   if (type === 'attachment') return <PaperClipOutlined />;
   if (type === 'formula') return <FunctionOutlined />;
+  if (type === 'rating') return <StarOutlined />;
+  if (type === 'progress') return <PercentageOutlined />;
+  if (type === 'location') return <EnvironmentOutlined />;
+  if (type === 'barcode') return <QrcodeOutlined />;
   return <FontSizeOutlined />;
 }
 
@@ -172,9 +186,7 @@ export function FormPalette({
         width: 240,
         flex: 'none',
         background: tokens.colorBgContainer,
-        border: `1px solid ${tokens.colorBorder}`,
-        borderRadius: tokens.radiusMd,
-        boxShadow: tokens.shadowSecondary,
+        borderRight: `1px solid ${tokens.colorBorder}`,
         display: 'flex',
         flexDirection: 'column',
         minHeight: 0
