@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { App as AntApp, Button, Card, Divider, Dropdown, Input, Segmented, Tag, Tooltip } from 'antd';
+import { App as AntApp, Button, Card, Divider, Dropdown, Input, Segmented, Tag } from 'antd';
 import type { InputRef } from 'antd';
 import {
   CloseCircleOutlined,
@@ -359,7 +359,7 @@ function AppCard({
       className="daos-appcard"
       style={{ height: '100%' }}
       styles={{ body: { padding: '20px 20px 18px' } }}
-      onClick={() => onOpen(app.id, app.archived ? 'settings' : 'design')}
+      onClick={() => onOpen(app.id, app.archived ? 'settings' : 'run')}
     >
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
         <AppIcon icon={app.icon} name={app.displayName} variant="neutral" />
@@ -428,18 +428,6 @@ function AppCard({
             <Button size="small" style={ACT_BTN_STYLE} onClick={() => onOpen(app.id, 'design')}>
               设计
             </Button>
-            <Tooltip title={released ? undefined : '尚未发布，发布后可运行'}>
-              <span style={{ display: 'inline-flex' }}>
-                <Button
-                  size="small"
-                  style={ACT_BTN_STYLE}
-                  disabled={!released}
-                  onClick={() => onOpen(app.id, 'run')}
-                >
-                  运行
-                </Button>
-              </span>
-            </Tooltip>
             <Dropdown
               trigger={['click']}
               placement="bottomRight"
