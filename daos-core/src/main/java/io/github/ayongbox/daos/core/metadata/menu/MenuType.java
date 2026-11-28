@@ -6,5 +6,7 @@ package io.github.ayongbox.daos.core.metadata.menu;
 public enum MenuType {
     VIEW,
     FORM,
-    TABLE
+    TABLE,
+    /** 菜单分组：只承载分组名称与排序，没有导航目标；叶子菜单通过 ext.groupId 归属分组。 */
+    GROUP
 }

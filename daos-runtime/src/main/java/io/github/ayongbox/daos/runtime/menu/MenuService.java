@@ -2,6 +2,7 @@ package io.github.ayongbox.daos.runtime.menu;
 
 import io.github.ayongbox.daos.core.metadata.common.MetadataStatus;
 import io.github.ayongbox.daos.core.metadata.form.SchemaForm;
+import io.github.ayongbox.daos.core.metadata.menu.MenuType;
 import io.github.ayongbox.daos.core.metadata.menu.SchemaMenu;
 import io.github.ayongbox.daos.core.metadata.view.SchemaView;
 import io.github.ayongbox.daos.core.snapshot.SchemaSnapshot;
@@ -41,8 +42,18 @@ public final class MenuService {
                         menu.targetId(),
                         targetCode(snapshot, menu),
                         formCode(snapshot, menu),
-                        layoutOf(menu)))
+                        layoutOf(menu),
+                        groupIdOf(menu)))
                 .toList();
+    }
+
+    /** 叶子菜单的归属分组（ext.groupId）；分组节点自身与未分组菜单返回 null。 */
+    private static String groupIdOf(SchemaMenu menu) {
+        if (menu.menuType() == MenuType.GROUP) {
+            return null;
+        }
+        Object groupId = menu.ext().get("groupId");
+        return groupId instanceof String value && !value.isBlank() ? value : null;
     }
 
     /** 页面布局存放在菜单 ext.layout，运行时原样返回。 */
@@ -57,6 +68,7 @@ public final class MenuService {
 
     private static String targetCode(SchemaSnapshot snapshot, SchemaMenu menu) {
         return switch (menu.menuType()) {
+            case GROUP -> null;
             case VIEW -> snapshot.app().views().stream()
                     .filter(view -> view.id().equals(menu.targetId()))
                     .map(view -> view.code())
@@ -91,6 +103,7 @@ public final class MenuService {
             }
         }
         return switch (menu.menuType()) {
+            case GROUP -> null;
             case FORM -> snapshot.app().forms().stream()
                     .filter(form -> !form.deleted() && form.id().equals(menu.targetId()))
                     .map(SchemaForm::code)
@@ -129,7 +142,9 @@ public final class MenuService {
             String targetId,
             String targetCode,
             String formCode,
-            Map<String, Object> layout) {
+            Map<String, Object> layout,
+            /** 叶子菜单归属的分组菜单 id（ext.groupId）；分组节点与未分组菜单为 null。 */
+            String groupId) {
 
         public MenuSummary(
                 String menuId,
@@ -139,7 +154,7 @@ public final class MenuService {
                 String menuType,
                 String targetId,
                 String targetCode) {
-            this(menuId, menuCode, displayName, icon, menuType, targetId, targetCode, null, null);
+            this(menuId, menuCode, displayName, icon, menuType, targetId, targetCode, null, null, null);
         }
     }
 }

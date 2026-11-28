@@ -32,7 +32,7 @@ const NAV_COMMANDS: Array<{ key: string; label: string; requiresApp?: boolean }>
   { key: 'form', label: '表单设计', requiresApp: true },
   { key: 'view', label: '视图与报表', requiresApp: true },
   { key: 'page', label: '页面', requiresApp: true },
-  { key: 'runtime', label: '预览与运行', requiresApp: true },
+  { key: 'runtime', label: '预览', requiresApp: true },
   { key: 'release', label: '版本与发布', requiresApp: true },
   { key: 'app-perm', label: '权限与成员', requiresApp: true },
   { key: 'app-setting', label: '应用设置', requiresApp: true },

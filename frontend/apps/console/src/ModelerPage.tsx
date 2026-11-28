@@ -51,7 +51,7 @@ import {
 } from './AppCenter';
 import { AppCreateWizard, type CreateSource } from './AppCreateWizard';
 import { AppPermissions } from './AppPermissions';
-import { AppRuntime, type RuntimeRecordDeepLink } from './AppRuntime';
+import { AppRuntime, draftMenuList } from './AppRuntime';
 import { AppSettings } from './AppSettings';
 import { AppEditShell } from './AppEditShell';
 import { AppWorkbench } from './AppWorkbench';
@@ -67,6 +67,7 @@ import { TaskCenterPage } from './runtime/tasks/TaskCenterPage';
 import { removeRecentApp, touchRecentApp } from './recentApps';
 import {
   buildPath,
+  buildRunPath,
   isContextChange,
   parseRoute,
   type NavKey
@@ -111,7 +112,7 @@ const NAV_ITEMS: AppNavNode[] = [
     key: 'release-run',
     label: '发布与运行',
     children: [
-      { key: 'runtime', label: '预览与运行' },
+      { key: 'runtime', label: '预览' },
       { key: 'release', label: '版本与发布' }
     ]
   },
@@ -155,7 +156,8 @@ const NAV_LABELS: Record<NavKey, string> = {
   form: '表单设计',
   view: '视图与报表',
   page: '页面',
-  runtime: '预览与运行',
+  runtime: '预览',
+  run: '运行',
   release: '版本与发布',
   components: '组件预览',
   webhooks: 'Webhook',
@@ -222,24 +224,11 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
   const route = useMemo(() => parseRoute(location), [location]);
   const appId = route?.appId ?? null;
   const selectedKey: NavKey = route?.key ?? 'apps';
-  const formInitialId = route?.formId ?? null;
-  const viewInitialId = route?.viewId ?? null;
-  const pageInitialId = route?.menuId ?? null;
-  const runtimeMenuId = route?.menuId ?? null;
-  const runtimeInitialMode = route?.mode ?? 'runtime';
-  const releaseTab: ReleasePanelTab = route?.tab ?? 'preflight';
-
-  // 任务深链：三元组做身份（同值不重放），nonce 变化（同一任务再点一次）触发重放。
-  const deepLinkNonce = (location.state as { nonce?: number } | null)?.nonce ?? 0;
-  const runtimeDeepLink = useMemo<RuntimeRecordDeepLink | null>(() => {
-    if (!route?.recordId || !route.tableId) return null;
-    return {
-      key: `${route.tableId}|${route.recordId}|${route.approvalId ?? ''}#${deepLinkNonce}`,
-      tableId: route.tableId,
-      recordId: route.recordId,
-      approvalInstanceId: route.approvalId ?? ''
-    };
-  }, [route, deepLinkNonce]);
+  const formInitialId = route?.query.formId ?? null;
+  const viewInitialId = route?.query.viewId ?? null;
+  const pageInitialId = route?.query.menuId ?? null;
+  const runtimeMenuId = route?.query.menuId ?? null;
+  const releaseTab: ReleasePanelTab = route?.query.tab ?? 'preflight';
   const [draft, setDraft] = useState<SchemaApp | null>(null);
   const [fieldTypes, setFieldTypes] = useState<FieldTypeTemplate[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -252,10 +241,24 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
 
   const [appModal, setAppModal] = useState<{ step?: number; source?: CreateSource } | null>(null);
 
+  // 预览态：菜单取自草稿结构（含分组），受控选中，未发布也能预览。
+  const previewMenus = useMemo(() => (draft ? draftMenuList(draft) : []), [draft]);
+  const [previewMenuId, setPreviewMenuId] = useState<string | null>(null);
+  const [previewViewId, setPreviewViewId] = useState<string | null>(null);
+
+  // 切换应用时重置预览选中；URL ?menu= 深链可直达指定页面。
+  useEffect(() => {
+    setPreviewMenuId(null);
+    setPreviewViewId(null);
+  }, [appId]);
+  useEffect(() => {
+    if (runtimeMenuId) setPreviewMenuId(runtimeMenuId);
+  }, [runtimeMenuId]);
+
   // 聚焦表：URL ?table= 优先，缺省聚焦第一张表；表被删除后自动回退。
   const selectedTableId =
-    route?.tableId && draft?.tables.some((table) => table.id === route.tableId)
-      ? route.tableId
+    route?.query.tableId && draft?.tables.some((table) => table.id === route.query.tableId)
+      ? route.query.tableId
       : draft?.tables[0]?.id ?? null;
   /** 任务深链重放计数：同一任务连点两次时 nonce 递增触发重放。 */
   const deepLinkSeq = useRef(0);
@@ -382,15 +385,13 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
     navigate(buildPath('home', nextAppId));
   }
 
-  /** 应用中心入口：设计进工作台，预览/运行打开运行端对应形态。 */
+  /** 应用中心入口：设计进工作台，预览进设计预览页，运行打开独立运行外壳。 */
   function openApp(targetAppId: string, target: AppOpenTarget) {
     touchRecentApp(targetAppId);
     if (target === 'design') navigate(buildPath('home', targetAppId));
     else if (target === 'settings') navigate(buildPath('app-setting', targetAppId));
-    else
-      navigate(
-        buildPath('runtime', targetAppId, { mode: target === 'preview' ? 'preview' : 'runtime' })
-      );
+    else if (target === 'run') navigate(buildRunPath(targetAppId));
+    else navigate(buildPath('runtime', targetAppId));
   }
 
   async function openApprovalTask(entry: ApprovalTaskEntry) {
@@ -404,7 +405,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
     touchRecentApp(entry.instance.appId);
     deepLinkSeq.current += 1;
     navigate(
-      buildPath('runtime', entry.instance.appId, {
+      buildRunPath(entry.instance.appId, {
         tableId: detail.instance.tableId,
         recordId: detail.instance.recordId,
         approvalId: detail.instance.id
@@ -489,7 +490,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
         viewId: deepLink?.viewId,
         menuId: deepLink?.menuId,
         // 回到建模页时沿用当前聚焦表，避免焦点意外跳回第一张表。
-        tableId: deepLink?.tableId ?? (key === 'model' ? route?.tableId : undefined)
+        tableId: deepLink?.tableId ?? (key === 'model' ? route?.query.tableId ?? undefined : undefined)
       })
     );
   }
@@ -869,10 +870,16 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
                 /* 走到这里的前提是 draft 已按 appId 加载，二者生命周期一致 */
                 <AppRuntime
                   appId={appId!}
+                  variant="preview"
                   draft={draft}
-                  initialMenuId={runtimeMenuId}
-                  initialRecord={runtimeDeepLink}
-                  initialMode={runtimeInitialMode}
+                  menus={previewMenus}
+                  selectedMenuId={previewMenuId}
+                  onSelectMenu={(menuId) => {
+                    setPreviewMenuId(menuId);
+                    setPreviewViewId(null);
+                  }}
+                  selectedViewId={previewViewId}
+                  onSelectView={setPreviewViewId}
                   archived={Boolean(summary?.archived)}
                 />
               ) : selectedKey === 'release' ? (

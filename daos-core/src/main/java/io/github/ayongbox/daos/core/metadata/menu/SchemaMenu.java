@@ -36,7 +36,10 @@ public record SchemaMenu(
         Objects.requireNonNull(code, "code");
         Objects.requireNonNull(displayName, "displayName");
         menuType = menuType == null ? MenuType.VIEW : menuType;
-        Objects.requireNonNull(targetId, "targetId");
+        // 分组节点没有导航目标，targetId 归一为空串；其余类型必须有目标。
+        targetId = menuType == MenuType.GROUP
+                ? (targetId == null ? "" : targetId)
+                : Objects.requireNonNull(targetId, "targetId");
         status = status == null ? MetadataStatus.DRAFT : status;
         ext = ext == null ? Map.of() : Map.copyOf(ext);
         schemaVersion = schemaVersion == 0 ? 1 : schemaVersion;

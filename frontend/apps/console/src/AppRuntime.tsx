@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   Button,
   Card,
   Descriptions,
+  Input,
   Segmented,
   Space,
   Table,
-  Tabs,
   Tag,
   Typography
 } from 'antd';
+import { DownOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import {
   AppIcon,
@@ -37,6 +38,7 @@ import {
 } from './api';
 import { FormRuntime } from './FormRuntime';
 import { readBlocks } from './pageLayout';
+import { DEFAULT_GROUP_ID } from './routes';
 import { RuntimeView } from './runtime/RuntimeView';
 import { ApprovalPanel } from './runtime/approval/ApprovalPanel';
 import { RecordAttachmentPanel } from './runtime/attachments/RecordAttachmentPanel';
@@ -135,12 +137,26 @@ function MetricsBlock({ appId, viewCode }: { appId: string; viewCode: string }) 
   );
 }
 
-/** 把草稿菜单解析成运行菜单结构，用于设计预览。 */
-function draftMenuList(draft: SchemaApp): MenuSummary[] {
+/** 把草稿菜单解析成运行菜单结构（含 GROUP 分组节点），用于设计预览。 */
+export function draftMenuList(draft: SchemaApp): MenuSummary[] {
   return (draft.menus ?? [])
     .filter((menu) => !menu.deleted && menu.visible)
     .sort((left, right) => left.sortOrder - right.sortOrder)
     .map((menu) => {
+      if (menu.menuType === 'GROUP') {
+        return {
+          menuId: menu.id,
+          menuCode: menu.code,
+          displayName: menu.displayName,
+          icon: menu.icon,
+          menuType: 'GROUP',
+          targetId: '',
+          targetCode: null,
+          formCode: null,
+          layout: null,
+          groupId: null
+        };
+      }
       const view =
         menu.menuType === 'VIEW'
           ? (draft.views ?? []).find((item) => !item.deleted && item.id === menu.targetId)
@@ -169,6 +185,8 @@ function draftMenuList(draft: SchemaApp): MenuSummary[] {
         targetId: menu.targetId,
         targetCode: view?.code ?? targetForm?.code ?? null,
         formCode: (targetForm ?? boundForm ?? fallbackForm)?.code ?? null,
+        groupId:
+          typeof menu.ext?.groupId === 'string' && menu.ext.groupId ? menu.ext.groupId : null,
         layout: {
           blocks: readBlocks(menu, {
             viewId: view?.id,
@@ -351,186 +369,318 @@ function RecordViewer({
     </Space>
   );
 }
+/** 运行导航的分组节点：GROUP 菜单为真实分组，synthetic 为「未分组」合成分组。 */
+export interface MenuGroupNode {
+  groupId: string;
+  displayName: string;
+  icon?: string | null;
+  synthetic: boolean;
+  items: MenuSummary[];
+}
+
+/**
+ * 把菜单列表按分组节点归组，保持传入顺序：
+ * 叶子经 ext.groupId 归属 GROUP 节点；无归属或归属已失效的叶子进「未分组」合成分组。
+ */
+export function buildMenuGroups(menus: MenuSummary[]): MenuGroupNode[] {
+  const groups = menus.filter((menu) => menu.menuType === 'GROUP');
+  const leaves = menus.filter((menu) => menu.menuType !== 'GROUP');
+  const nodes: MenuGroupNode[] = groups.map((group) => ({
+    groupId: group.menuId,
+    displayName: group.displayName,
+    icon: group.icon,
+    synthetic: false,
+    items: leaves.filter((menu) => menu.groupId === group.menuId)
+  }));
+  const known = new Set(groups.map((group) => group.menuId));
+  const ungrouped = leaves.filter((menu) => !menu.groupId || !known.has(menu.groupId));
+  if (ungrouped.length > 0) {
+    nodes.push({
+      groupId: DEFAULT_GROUP_ID,
+      displayName: '未分组',
+      icon: null,
+      synthetic: true,
+      items: ungrouped
+    });
+  }
+  return nodes;
+}
+
+/** 运行端左侧分组导航：搜索 + 折叠分组 + 当前项高亮（对齐 design-demos/daos-app-runtime.html）。 */
+function RunNav({
+  groups,
+  selectedMenuId,
+  onSelectMenu,
+  markUnpublished
+}: {
+  groups: MenuGroupNode[];
+  selectedMenuId: string | null;
+  onSelectMenu: (menuId: string) => void;
+  /** 预览态标记未发布页面；运行态不传。 */
+  markUnpublished?: (menu: MenuSummary) => boolean;
+}) {
+  const [keyword, setKeyword] = useState('');
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const filtered = groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.displayName.includes(keyword.trim()))
+    }))
+    .filter((group) => group.items.length > 0);
+  // 没有真实分组时整棵树平铺，不渲染分组头。
+  const flat = groups.every((group) => group.synthetic);
+
+  function renderItem(item: MenuSummary) {
+    const selected = item.menuId === selectedMenuId;
+    return (
+      <button
+        key={item.menuId}
+        type="button"
+        onClick={() => onSelectMenu(item.menuId)}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '7px 10px',
+          borderRadius: tokens.radiusSm,
+          border: 'none',
+          cursor: 'pointer',
+          textAlign: 'left',
+          background: selected ? tokens.colorPrimaryBg : 'transparent',
+          color: selected ? tokens.colorPrimary : tokens.colorTextPrimary
+        }}
+      >
+        <AppIcon icon={item.icon} name={item.displayName} size={20} />
+        <span
+          style={{
+            flex: 1,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            fontSize: 13
+          }}
+        >
+          {item.displayName}
+        </span>
+        {markUnpublished?.(item) ? <Tag style={{ marginInlineEnd: 0 }}>未发布</Tag> : null}
+      </button>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <div style={{ padding: 12 }}>
+        <Input
+          allowClear
+          size="small"
+          prefix={<SearchOutlined />}
+          placeholder="搜索页面"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+        />
+      </div>
+      <div style={{ flex: 1, overflow: 'auto', padding: '0 8px 12px' }}>
+        {filtered.map((group) => {
+          const body = group.items.map(renderItem);
+          if (flat) return <div key={group.groupId}>{body}</div>;
+          const isCollapsed = collapsed[group.groupId] ?? false;
+          return (
+            <div key={group.groupId} style={{ marginBottom: 8 }}>
+              <button
+                type="button"
+                onClick={() =>
+                  setCollapsed((current) => ({ ...current, [group.groupId]: !isCollapsed }))
+                }
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 8px',
+                  border: 'none',
+                  borderRadius: tokens.radiusSm,
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  color: tokens.colorTextSecondaryStrong,
+                  fontSize: 12,
+                  fontWeight: 500
+                }}
+              >
+                {isCollapsed ? (
+                  <RightOutlined style={{ fontSize: 10 }} />
+                ) : (
+                  <DownOutlined style={{ fontSize: 10 }} />
+                )}
+                {group.icon ? <AppIcon icon={group.icon} name={group.displayName} size={16} /> : null}
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {group.displayName}
+                </span>
+                <span>{group.items.length}</span>
+              </button>
+              {isCollapsed ? null : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{body}</div>
+              )}
+            </div>
+          );
+        })}
+        {filtered.length === 0 ? <EmptyState compact title="没有匹配的页面" /> : null}
+      </div>
+    </div>
+  );
+}
+
+export interface AppRuntimeProps {
+  appId: string;
+  /** run = 运行态（独立外壳，只读已发布内容）；preview = 设计预览（草稿结构，未发布也能看）。 */
+  variant: 'run' | 'preview';
+  /** 菜单树（含 GROUP 分组节点，顺序即展示顺序）。 */
+  menus: MenuSummary[];
+  selectedMenuId: string | null;
+  onSelectMenu: (menuId: string) => void;
+  /** 纯视图页的当前视图（URL 第 4 段）；null = 页面默认视图。 */
+  selectedViewId?: string | null;
+  onSelectView?: (viewId: string | null) => void;
+  /** 草稿结构：预览态用于解析草稿编码与布局。 */
+  draft?: SchemaApp | null;
+  initialRecord?: RuntimeRecordDeepLink | null;
+  archived?: boolean;
+}
 
 export function AppRuntime({
   appId,
+  variant,
+  menus,
+  selectedMenuId,
+  onSelectMenu,
+  selectedViewId,
+  onSelectView,
   draft,
-  initialMenuId,
   initialRecord,
-  initialMode,
   archived = false
-}: {
-  appId: string;
-  draft?: SchemaApp;
-  initialMenuId?: string | null;
-  initialRecord?: RuntimeRecordDeepLink | null;
-  /** 应用中心「预览 / 运行」入口决定的初始形态，进入后仍可手动切换。 */
-  initialMode?: 'runtime' | 'preview';
-  /** 归档应用的运行端只读：隐藏新增/编辑入口，写请求由服务端拒绝。 */
-  archived?: boolean;
-}) {
-  const [mode, setMode] = useState<'runtime' | 'preview'>(initialMode ?? 'runtime');
-  const [runtimeMenus, setRuntimeMenus] = useState<MenuSummary[] | null>(null);
+}: AppRuntimeProps) {
   const [publishedForms, setPublishedForms] = useState<FormSummary[]>([]);
   const [publishedViews, setPublishedViews] = useState<ViewSummary[]>([]);
   const [publishedStructureReady, setPublishedStructureReady] = useState(false);
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ formCode: string; recordId?: string } | null>(null);
   const [viewer, setViewer] = useState<{
     formCode: string;
     recordId: string;
+    focusApproval: boolean;
     approvalInstanceId?: string;
-    focusApproval?: boolean;
   } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [viewerKey, setViewerKey] = useState(0);
   const [structureKey, setStructureKey] = useState(0);
-  const [menuError, setMenuError] = useState<string | null>(null);
   const [deepLinkError, setDeepLinkError] = useState<string | null>(null);
-  const appliedInitialMenu = useRef<string | null>(null);
   const appliedDeepLink = useRef<string | null>(null);
-  /** 刷新外壳：重新拉取菜单、表单与视图，再刷新当前页面数据。 */
+
+  const readOnly = archived || variant === 'preview';
+  const canWrite = variant === 'run' && !archived;
+
   function refreshShell() {
     setStructureKey((current) => current + 1);
     setReloadKey((current) => current + 1);
   }
 
-  useEffect(() => {
-    let cancelled = false;
-    setRuntimeMenus(null);
-    setMenuError(null);
-    api
-      .menus(appId)
-      .then((value) => {
-        if (!cancelled) setRuntimeMenus(value);
-      })
-      .catch((cause) => {
-        if (cancelled) return;
-        setRuntimeMenus([]);
-        const text = errorText(cause, '菜单加载失败');
-        if (text) setMenuError(text);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [appId, structureKey]);
+  // 目标是否已发布：预览态草稿新增的目标不发请求，只提示未发布，避免 404。
+  function isPublishedView(code: string | null): boolean {
+    return variant !== 'preview' || (code !== null && publishedViews.some((view) => view.viewCode === code));
+  }
+  function isPublishedForm(code: string | null): boolean {
+    return variant !== 'preview' || (code !== null && publishedForms.some((form) => form.formCode === code));
+  }
 
   useEffect(() => {
     let cancelled = false;
-    setPublishedStructureReady(false);
-    const formsRequest = api
-      .forms(appId)
+    api.forms(appId)
       .then((value) => {
-        if (!cancelled) setPublishedForms(value);
+        if (!cancelled) {
+          setPublishedForms(value);
+          setPublishedStructureReady(true);
+        }
       })
-      .catch(() => undefined);
-    const viewsRequest = api
+      .catch(() => {
+        if (!cancelled) setPublishedStructureReady(true);
+      });
+    api
       .views(appId)
       .then((value) => {
         if (!cancelled) setPublishedViews(value);
       })
       .catch(() => undefined);
-    void Promise.all([formsRequest, viewsRequest]).then(() => {
-      if (!cancelled) setPublishedStructureReady(true);
-    });
     return () => {
       cancelled = true;
     };
   }, [appId, structureKey]);
 
-  const previewMenus = useMemo(() => (draft ? draftMenuList(draft) : []), [draft]);
-  const menus = mode === 'preview' ? previewMenus : runtimeMenus;
-
+  // 切换页面时关闭抽屉，避免旧页面的记录残留。
   useEffect(() => {
     setEditor(null);
     setViewer(null);
-    if (!menus) return;
+  }, [selectedMenuId]);
+
+  // 受控选择兜底：选中项失效（空地址/分组节点）时落到第一个叶子页面。
+  useEffect(() => {
     if (
-      initialMenuId &&
-      appliedInitialMenu.current !== initialMenuId &&
-      menus.some((menu) => menu.menuId === initialMenuId)
+      selectedMenuId &&
+      menus.some((menu) => menu.menuId === selectedMenuId && menu.menuType !== 'GROUP')
     ) {
-      appliedInitialMenu.current = initialMenuId;
-      setActiveMenuId(initialMenuId);
       return;
     }
-    setActiveMenuId((current) =>
-      current && menus.some((menu) => menu.menuId === current)
-        ? current
-        : menus[0]?.menuId ?? null
-    );
-  }, [menus, mode, initialMenuId]);
+    const first = menus.find((menu) => menu.menuType !== 'GROUP');
+    if (first) onSelectMenu(first.menuId);
+  }, [menus, selectedMenuId, onSelectMenu]);
 
-  function changeMenu(menuId: string) {
-    setEditor(null);
-    setViewer(null);
-    setActiveMenuId(menuId);
-  }
-
-  // 任务深链按业务表定位已发布菜单和表单，再打开记录与指定审批实例。
+  // 任务中心深链：按数据表定位页面菜单与表单（仅运行态）。
   useEffect(() => {
     if (
+      variant !== 'run' ||
       !initialRecord ||
-      mode !== 'runtime' ||
-      !menus ||
       !publishedStructureReady ||
       appliedDeepLink.current === initialRecord.key
     ) {
       return;
     }
-    const menu = menus.find((item) => {
-      const view = publishedViews.find(
-        (candidate) => candidate.viewId === item.targetId && item.menuType === 'VIEW'
-      );
-      const form = publishedForms.find((candidate) => candidate.formCode === item.formCode);
-      const targetForm = publishedForms.find(
-        (candidate) => candidate.formId === item.targetId && item.menuType === 'FORM'
-      );
-      return (
-        view?.tableId === initialRecord.tableId ||
-        form?.tableId === initialRecord.tableId ||
-        targetForm?.tableId === initialRecord.tableId
-      );
-    });
-    const form =
-      publishedForms.find(
-        (candidate) =>
-          candidate.formCode === menu?.formCode && candidate.tableId === initialRecord.tableId
-      ) ?? publishedForms.find((candidate) => candidate.tableId === initialRecord.tableId);
     appliedDeepLink.current = initialRecord.key;
+    const menu = menus.find((item) => {
+      if (item.menuType === 'FORM' && item.targetId === initialRecord.tableId) return true;
+      if (item.menuType !== 'FORM' && item.formCode) {
+        return publishedForms.some(
+          (form) => form.formCode === item.formCode && form.tableId === initialRecord.tableId
+        );
+      }
+      return false;
+    });
+    const form = publishedForms.find((item) => item.tableId === initialRecord.tableId);
     if (!menu || !form) {
-      setDeepLinkError('该任务关联的已发布菜单或表单不存在，无法打开业务记录。');
+      setDeepLinkError('没有找到这条待办对应的页面菜单或表单，请确认应用已发布。');
       return;
     }
     setDeepLinkError(null);
-    setEditor(null);
-    setActiveMenuId(menu.menuId);
+    onSelectMenu(menu.menuId);
     setViewer({
       formCode: form.formCode,
       recordId: initialRecord.recordId,
-      approvalInstanceId: initialRecord.approvalInstanceId,
-      focusApproval: true
+      focusApproval: true,
+      approvalInstanceId: initialRecord.approvalInstanceId || undefined
     });
     setViewerKey((current) => current + 1);
-  }, [menus, mode, initialRecord, publishedForms, publishedViews, publishedStructureReady]);
+  }, [variant, menus, initialRecord, publishedForms, publishedStructureReady, onSelectMenu]);
 
-  /** 设计预览只允许进入已发布目标，避免草稿新增页面请求 404。 */
-  function isAvailable(menu: MenuSummary): boolean {
-    if (mode !== 'preview') return true;
-    if (!menu.targetCode) return false;
-    if (menu.menuType === 'VIEW') {
-      return publishedViews.some((view) => view.viewCode === menu.targetCode);
-    }
-    if (menu.menuType === 'FORM') {
-      return publishedForms.some((form) => form.formCode === menu.targetCode);
-    }
-    return false;
-  }
-
-  /** 布局块引用的是元数据 id，运行端在这里解析成可请求的编码。 */
   function viewCodeOf(viewId?: string): string | null {
     if (!viewId) return null;
-    if (mode === 'preview') {
+    if (variant === 'preview') {
       return draft?.views?.find((view) => !view.deleted && view.id === viewId)?.code ?? null;
     }
     return publishedViews.find((view) => view.viewId === viewId)?.viewCode ?? null;
@@ -538,333 +688,387 @@ export function AppRuntime({
 
   function formCodeOf(formId?: string): string | null {
     if (!formId) return null;
-    if (mode === 'preview') {
+    if (variant === 'preview') {
       return draft?.forms.find((form) => !form.deleted && form.id === formId)?.code ?? null;
     }
     return publishedForms.find((form) => form.formId === formId)?.formCode ?? null;
   }
 
-  const activeMenu = menus?.find((menu) => menu.menuId === activeMenuId) ?? null;
-  const pageTargetCode = activeMenu?.targetCode ?? null;
+  /** 页面绑定的数据表：预览解析草稿，运行解析已发布。 */
+  function tableIdOf(menu: MenuSummary): string | null {
+    if (menu.menuType === 'VIEW') {
+      return variant === 'preview'
+        ? (draft?.views ?? []).find((view) => !view.deleted && view.id === menu.targetId)?.tableId ?? null
+        : publishedViews.find((view) => view.viewId === menu.targetId)?.tableId ?? null;
+    }
+    if (menu.menuType === 'FORM') {
+      return variant === 'preview'
+        ? draft?.forms.find((form) => !form.deleted && form.id === menu.targetId)?.tableId ?? null
+        : publishedForms.find((form) => form.formId === menu.targetId)?.tableId ?? null;
+    }
+    return null;
+  }
+
+  const activeMenu =
+    menus.find((menu) => menu.menuId === selectedMenuId && menu.menuType !== 'GROUP') ?? null;
+  const pageTargetCode = activeMenu && activeMenu.targetCode ? activeMenu.targetCode : null;
+  const activeFormCode = activeMenu?.formCode ?? null;
   const layoutBlocks = activeMenu?.layout?.blocks ?? [];
-  const activeFormCode =
-    activeMenu?.formCode &&
-    (mode !== 'preview' || publishedForms.some((form) => form.formCode === activeMenu.formCode))
-      ? activeMenu.formCode
-      : null;
+  const isPureViewPage = activeMenu?.menuType === 'VIEW' && layoutBlocks.length === 0;
+  const activeTableId = activeMenu ? tableIdOf(activeMenu) : null;
 
-  return (
-    <Space direction="vertical" style={{ width: '100%' }} size={0}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '12px 16px',
-          background: tokens.colorBgContainer,
-          border: `1px solid ${tokens.colorBorder}`,
-          borderRadius: `${tokens.radiusMd}px ${tokens.radiusMd}px 0 0`,
-          flexWrap: 'wrap'
-        }}
-      >
-        <AppIcon icon={draft?.icon} name={draft?.displayName ?? '应用'} size={32} />
-        <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>
-            <Typography.Text ellipsis style={{ fontSize: 12, color: tokens.colorTextTertiary }}>
-              {draft?.displayName ?? '应用运行端'}
-            </Typography.Text>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              /
-            </Typography.Text>
-            <Typography.Text strong ellipsis style={{ fontSize: 15 }}>
-              {activeMenu?.displayName ?? '未选择页面'}
-            </Typography.Text>
-          </div>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {mode === 'preview' ? '设计预览 · 当前草稿结构' : '运行态 · 最近一次发布版本'}
-          </Typography.Text>
-        </div>
-        {archived ? (
-          <StatusTag tone="warning" dot>
-            已归档 · 只读
-          </StatusTag>
-        ) : null}
-        <div style={{ flex: 1 }} />
-        <Button size="small" onClick={refreshShell}>
-          刷新
-        </Button>
-        {draft ? (
-          <Segmented
-            size="small"
-            value={mode}
-            onChange={(value) => setMode(value as 'runtime' | 'preview')}
-            options={[
-              { label: '运行态', value: 'runtime' },
-              { label: '设计预览', value: 'preview' }
-            ]}
-          />
-        ) : null}
+  // 纯视图页的视图切换（URL 第 4 段）：默认视图 = 菜单绑定视图。
+  const viewOptions = useMemo(() => {
+    if (!activeTableId) return [];
+    return variant === 'preview'
+      ? (draft?.views ?? [])
+          .filter((view) => !view.deleted && view.tableId === activeTableId)
+          .map((view) => ({
+            viewId: view.id,
+            label: view.displayName,
+            code: view.code,
+            published: publishedViews.some((item) => item.viewCode === view.code)
+          }))
+      : publishedViews
+          .filter((view) => view.tableId === activeTableId)
+          .map((view) => ({
+            viewId: view.viewId,
+            label: view.displayName,
+            code: view.viewCode,
+            published: true
+          }));
+  }, [variant, activeTableId, draft, publishedViews]);
+
+  const activeView =
+    (selectedViewId ? viewOptions.find((option) => option.viewId === selectedViewId) : undefined) ??
+    (activeMenu ? viewOptions.find((option) => option.viewId === activeMenu.targetId) : undefined) ??
+    viewOptions[0] ??
+    null;
+  const activeViewCode = activeView?.code ?? pageTargetCode;
+
+  function handleNavSelect(menuId: string) {
+    setEditor(null);
+    setViewer(null);
+    onSelectMenu(menuId);
+  }
+
+  /** 数据目标保护：编码缺失提示未配置；预览态引用未发布目标时提示结构可预览。 */
+  function guardTarget(
+    code: string | null,
+    published: boolean,
+    name: string,
+    render: (code: string) => ReactNode
+  ) {
+    if (!code) {
+      return <Alert type="warning" showIcon message={`「${name}」还没有选择数据目标`} />;
+    }
+    if (!published) {
+      return (
+        <Alert
+          type="info"
+          showIcon
+          message={`「${name}」尚未发布`}
+          description="设计结构可预览，数据需保存并发布应用后才能查看。"
+        />
+      );
+    }
+    return render(code);
+  }
+
+  const viewSwitcher =
+    isPureViewPage && viewOptions.length > 1 && onSelectView ? (
+      <div style={{ marginBottom: 12 }}>
+        <Segmented
+          size="small"
+          value={activeView?.viewId}
+          onChange={(value) => onSelectView(String(value))}
+          options={viewOptions.map((option) => ({ label: option.label, value: option.viewId }))}
+        />
       </div>
+    ) : null;
 
+  const content = (
+    <div style={{ flex: 1, minWidth: 0, padding: 16, overflow: 'auto' }}>
       {archived ? (
         <Alert
           type="warning"
           showIcon
-          style={{ borderRadius: 0, borderColor: tokens.colorWarningBorder }}
-          message="应用已归档，运行端为只读，新增、编辑与删除操作会被拒绝。"
+          message="应用已归档"
+          description="运行端为只读状态，数据与结构不可修改。"
+          style={{ marginBottom: 12 }}
         />
       ) : null}
-
       {deepLinkError ? (
-        <Alert
-          type="error"
-          showIcon
-          message="任务无法定位到运行页面"
-          description={deepLinkError}
+        <Alert type="warning" showIcon message={deepLinkError} style={{ marginBottom: 12 }} />
+      ) : null}
+      {menus.length === 0 ? (
+        <EmptyState
+          title={variant === 'preview' ? '草稿里还没有页面' : '还没有已发布的菜单'}
+          description={
+            variant === 'preview' ? '先在「页面」里生成或新建页面。' : '请先在控制台生成页面并发布应用。'
+          }
         />
-      ) : null}
-
-      {menus !== null && menus.length > 0 ? (
-        <div
-          style={{
-            background: tokens.colorBgContainer,
-            borderLeft: `1px solid ${tokens.colorBorder}`,
-            borderRight: `1px solid ${tokens.colorBorder}`,
-            borderTop: `1px solid ${tokens.colorBorder}`,
-            padding: '0 8px'
-          }}
-        >
-          <Tabs
-            activeKey={activeMenuId ?? undefined}
-            onChange={changeMenu}
-            tabBarStyle={{ marginBottom: 0 }}
-            items={menus.map((menu) => ({
-              key: menu.menuId,
-              disabled: !isAvailable(menu),
-              label: (
-                <Space size={6}>
-                  {menu.icon ? (
-                    <AppIcon icon={menu.icon} name={menu.displayName} size={16} />
-                  ) : null}
-                  <span>{menu.displayName}</span>
-                  {isAvailable(menu) ? null : <Tag>未发布</Tag>}
-                </Space>
-              )
-            }))}
-          />
-        </div>
-      ) : null}
-
-      <div
-        style={{
-          padding: 16,
-          background: tokens.colorBgContainer,
-          border: `1px solid ${tokens.colorBorder}`,
-          borderRadius: `0 0 ${tokens.radiusMd}px ${tokens.radiusMd}px`,
-          minHeight: 320
-        }}
-      >
-        {menus === null ? (
-          <SkeletonCard avatar rows={4} />
-        ) : menuError ? (
-          <ErrorState
-            description={menuError}
-            onRetry={() => setStructureKey((current) => current + 1)}
-          />
-        ) : menus.length === 0 ? (
-          <EmptyState
-            title={mode === 'preview' ? '草稿里还没有页面' : '还没有已发布的菜单'}
-            description={
-              mode === 'preview'
-                ? '请先在「页面」中生成。'
-                : '请先在「页面」生成并发布。'
-            }
-          />
-        ) : !activeMenu ? (
-          <EmptyState compact title="选择一个页面" />
-        ) : !isAvailable(activeMenu) ? (
-          <Alert
-            type="info"
-            showIcon
-            message="该页面尚未发布"
-            description="设计预览只能进入已发布页面；请先保存并发布应用。"
-          />
-        ) : activeMenu.targetCode === null || activeMenu.targetCode === undefined ? (
-          <Alert type="warning" showIcon message="菜单指向的目标已不存在，请重新发布应用" />
-        ) : layoutBlocks.length > 0 ? (
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            {layoutBlocks.map((block) => {
-              if (block.type === 'text') {
-                return (
-                  <div key={block.id}>
-                    {block.title ? (
-                      <Typography.Title level={5} style={{ marginTop: 0 }}>
-                        {block.title}
-                      </Typography.Title>
-                    ) : null}
-                    <Typography.Paragraph
-                      type="secondary"
-                      style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}
+      ) : !activeMenu ? (
+        <EmptyState compact title="选择一个页面" />
+      ) : !pageTargetCode ? (
+        <Alert type="warning" showIcon message="菜单指向的目标已不存在，请重新发布应用" />
+      ) : (
+        <>
+          {viewSwitcher}
+          {layoutBlocks.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {layoutBlocks.map((block) => {
+                if (block.type === 'text') {
+                  return block.text ? (
+                    <div
+                      key={block.id}
+                      style={{
+                        background: tokens.colorBgContainer,
+                        border: `1px solid ${tokens.colorBorder}`,
+                        borderRadius: tokens.radiusMd,
+                        padding: 16,
+                        whiteSpace: 'pre-wrap'
+                      }}
                     >
-                      {block.text ?? ''}
-                    </Typography.Paragraph>
-                  </div>
-                );
-              }
-              if (block.type === 'metrics') {
+                      {block.text}
+                    </div>
+                  ) : null;
+                }
+                const titleNode = block.title ? (
+                  <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
+                    {block.title}
+                  </Typography.Text>
+                ) : null;
+                if (block.type === 'metrics') {
+                  const code = viewCodeOf(block.viewId) ?? pageTargetCode;
+                  return (
+                    <div key={block.id}>
+                      {titleNode}
+                      {guardTarget(code, isPublishedView(code), block.title ?? '指标卡', (target) => (
+                        <MetricsBlock appId={appId} viewCode={target} />
+                      ))}
+                    </div>
+                  );
+                }
+                if (block.type === 'form') {
+                  const code = formCodeOf(block.formId) ?? activeFormCode;
+                  return (
+                    <div key={block.id}>
+                      {titleNode}
+                      {guardTarget(code, isPublishedForm(code), block.title ?? '表单', (target) => (
+                        <FormRuntime
+                          appId={appId}
+                          fixedFormCode={target}
+                          embedded
+                          onSaved={() => setReloadKey((current) => current + 1)}
+                        />
+                      ))}
+                    </div>
+                  );
+                }
                 const code = viewCodeOf(block.viewId) ?? pageTargetCode;
                 return (
                   <div key={block.id}>
-                    {block.title ? (
-                      <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
-                        {block.title}
-                      </Typography.Text>
-                    ) : null}
-                    {code ? (
-                      <MetricsBlock appId={appId} viewCode={code} />
-                    ) : (
-                      <Alert type="warning" showIcon message="该指标卡还没有选择视图" />
-                    )}
-                  </div>
-                );
-              }
-              if (block.type === 'form') {
-                const code = formCodeOf(block.formId) ?? activeFormCode;
-                return (
-                  <div key={block.id}>
-                    {block.title ? (
-                      <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
-                        {block.title}
-                      </Typography.Text>
-                    ) : null}
-                    {code ? (
-                      <FormRuntime
-                        appId={appId}
-                        fixedFormCode={code}
-                        onSaved={(recordId) => {
-                          setReloadKey((current) => current + 1);
-                          if (recordId) {
-                            setViewer({ formCode: code, recordId });
+                    {titleNode}
+                    {guardTarget(code, isPublishedView(code), block.title ?? '数据列表', (target) => {
+                      const blockFormCode = formCodeOf(block.formId) ?? activeFormCode;
+                      return (
+                        <RuntimeView
+                          appId={appId}
+                          viewCode={target}
+                          formCode={blockFormCode}
+                          reloadKey={reloadKey}
+                          readOnly={readOnly}
+                          onCreate={
+                            canWrite && blockFormCode
+                              ? () => setEditor({ formCode: blockFormCode })
+                              : undefined
+                          }
+                          onOpenRecord={
+                            blockFormCode
+                              ? (recordId) =>
+                                  setViewer({ formCode: blockFormCode, recordId, focusApproval: false })
+                              : undefined
+                          }
+                          onEditRecord={
+                            canWrite && blockFormCode
+                              ? (recordId) => {
+                                  setEditor({ formCode: blockFormCode, recordId });
+                                  setViewer(null);
+                                }
+                              : undefined
+                          }
+                          onRecordsChanged={() => setReloadKey((current) => current + 1)}
+                          onRecordConflict={() => {
+                            setReloadKey((current) => current + 1);
                             setViewerKey((current) => current + 1);
-                          }
-                        }}
-                      />
-                    ) : (
-                      <Alert type="warning" showIcon message="该表单块还没有选择表单" />
-                    )}
+                          }}
+                        />
+                      );
+                    })}
                   </div>
                 );
-              }
-              const code = viewCodeOf(block.viewId) ?? pageTargetCode;
-              const formCode = formCodeOf(block.formId) ?? activeFormCode;
-              return code ? (
-                <div key={block.id}>
-                  {block.title ? (
-                    <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
-                      {block.title}
-                    </Typography.Text>
-                  ) : null}
-                  <RuntimeView
-                    appId={appId}
-                    viewCode={code}
-                    formCode={formCode}
-                    reloadKey={reloadKey}
-                    readOnly={archived || mode === 'preview'}
-                    onCreate={
-                      formCode && !archived && mode !== 'preview'
-                        ? () => setEditor({ formCode })
-                        : undefined
-                    }
-                    onOpenRecord={
-                      formCode
-                        ? (recordId) => setViewer({ formCode, recordId })
-                        : undefined
-                    }
-                    onEditRecord={
-                      formCode && !archived && mode !== 'preview'
-                        ? (recordId) => {
-                            setEditor({ formCode, recordId });
-                            setViewer(null);
-                          }
-                        : undefined
-                    }
-                    onRecordsChanged={() => setReloadKey((current) => current + 1)}
-                    onRecordConflict={() => {
-                      setReloadKey((current) => current + 1);
-                      setViewerKey((current) => current + 1);
-                    }}
-                  />
-                </div>
-              ) : (
-                <Alert key={block.id} type="warning" showIcon message="该列表块还没有选择视图" />
-              );
-            })}
-          </Space>
-        ) : activeMenu.menuType === 'FORM' ? (
-          <FormRuntime
-            appId={appId}
-            fixedFormCode={activeMenu.targetCode}
-            onSaved={(recordId) => {
-              setReloadKey((current) => current + 1);
-              const formCode = activeMenu.targetCode;
-              if (recordId && formCode) {
-                setViewer({ formCode, recordId });
-                setViewerKey((current) => current + 1);
-              }
+              })}
+            </div>
+          ) : activeMenu.menuType === 'FORM' ? (
+            guardTarget(pageTargetCode, isPublishedForm(pageTargetCode), activeMenu.displayName, (target) => (
+              <FormRuntime appId={appId} fixedFormCode={target} onSaved={() => setReloadKey((c) => c + 1)} />
+            ))
+          ) : activeMenu.menuType === 'VIEW' ? (
+            guardTarget(activeViewCode, isPublishedView(activeViewCode), activeMenu.displayName, (target) => (
+              <RuntimeView
+                appId={appId}
+                viewCode={target}
+                formCode={activeFormCode}
+                reloadKey={reloadKey}
+                readOnly={readOnly}
+                onCreate={
+                  activeFormCode && canWrite ? () => setEditor({ formCode: activeFormCode }) : undefined
+                }
+                onOpenRecord={
+                  activeFormCode
+                    ? (recordId) => setViewer({ formCode: activeFormCode, recordId, focusApproval: false })
+                    : undefined
+                }
+                onEditRecord={
+                  activeFormCode && canWrite
+                    ? (recordId) => {
+                        setEditor({ formCode: activeFormCode, recordId });
+                        setViewer(null);
+                      }
+                    : undefined
+                }
+                onRecordsChanged={() => setReloadKey((current) => current + 1)}
+                onRecordConflict={() => {
+                  setReloadKey((current) => current + 1);
+                  setViewerKey((current) => current + 1);
+                }}
+              />
+            ))
+          ) : (
+            <EmptyState compact title={`菜单类型 ${activeMenu.menuType} 暂未提供运行端`} />
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      {variant === 'run' ? (
+        <div style={{ display: 'flex', flex: 1, minHeight: 0, background: tokens.colorBgLayout }}>
+          <div
+            style={{
+              width: 240,
+              flex: '0 0 240px',
+              background: tokens.colorBgContainer,
+              borderRight: `1px solid ${tokens.colorBorder}`
             }}
-          />
-        ) : activeMenu.menuType === 'VIEW' ? (
-          <RuntimeView
-            appId={appId}
-            viewCode={activeMenu.targetCode}
-            formCode={activeFormCode}
-            reloadKey={reloadKey}
-            readOnly={archived || mode === 'preview'}
-            onCreate={
-              activeFormCode && !archived && mode !== 'preview'
-                ? () => setEditor({ formCode: activeFormCode })
-                : undefined
-            }
-            onOpenRecord={
-              activeFormCode
-                ? (recordId) => setViewer({ formCode: activeFormCode, recordId })
-                : undefined
-            }
-            onEditRecord={
-              activeFormCode && !archived && mode !== 'preview'
-                ? (recordId) => {
-                    setEditor({ formCode: activeFormCode, recordId });
-                    setViewer(null);
-                  }
-                : undefined
-            }
-            onRecordsChanged={() => setReloadKey((current) => current + 1)}
-            onRecordConflict={() => {
-              setReloadKey((current) => current + 1);
-              setViewerKey((current) => current + 1);
+          >
+            <RunNav
+              groups={buildMenuGroups(menus)}
+              selectedMenuId={activeMenu?.menuId ?? null}
+              onSelectMenu={handleNavSelect}
+            />
+          </div>
+          {content}
+        </div>
+      ) : (
+        <Space direction="vertical" style={{ width: '100%' }} size={0}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+              padding: '12px 16px',
+              background: tokens.colorBgContainer,
+              border: `1px solid ${tokens.colorBorder}`,
+              borderRadius: `${tokens.radiusMd}px ${tokens.radiusMd}px 0 0`
             }}
-          />
-        ) : (
-          <EmptyState compact title={`菜单类型 ${activeMenu.menuType} 暂未提供运行端`} />
-        )}
-      </div>
+          >
+            <AppIcon icon={draft?.icon} name={draft?.displayName ?? '应用'} size={32} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis>
+                  {draft?.displayName ?? '应用预览'}
+                </Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  /
+                </Typography.Text>
+                <Typography.Text strong style={{ fontSize: 15 }} ellipsis>
+                  {activeMenu?.displayName ?? '未选择页面'}
+                </Typography.Text>
+              </div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                设计预览 · 当前草稿结构，未发布也能预览
+              </Typography.Text>
+            </div>
+            {archived ? (
+              <StatusTag tone="warning" dot>
+                已归档 · 只读
+              </StatusTag>
+            ) : null}
+            <div style={{ flex: 1 }} />
+            <Button size="small" onClick={refreshShell}>
+              刷新
+            </Button>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'stretch',
+              minHeight: 480,
+              background: tokens.colorBgContainer,
+              border: `1px solid ${tokens.colorBorder}`,
+              borderTop: 'none',
+              borderRadius: `0 0 ${tokens.radiusMd}px ${tokens.radiusMd}px`
+            }}
+          >
+            <div style={{ width: 240, flex: '0 0 240px', borderRight: `1px solid ${tokens.colorBorder}` }}>
+              <RunNav
+                groups={buildMenuGroups(menus)}
+                selectedMenuId={activeMenu?.menuId ?? null}
+                onSelectMenu={handleNavSelect}
+                markUnpublished={(menu) =>
+                  menu.menuType === 'VIEW'
+                    ? !isPublishedView(menu.targetCode ?? null)
+                    : menu.menuType === 'FORM'
+                      ? !isPublishedForm(menu.targetCode ?? null)
+                      : false
+                }
+              />
+            </div>
+            {content}
+          </div>
+        </Space>
+      )}
 
       <DetailDrawer
-        open={viewer !== null}
+        open={Boolean(viewer)}
         title="记录详情"
         onClose={() => setViewer(null)}
-        extra={
-          viewer && !archived && mode !== 'preview' ? (
-            <Button
-              type="primary"
-              onClick={() => {
-                setEditor(viewer);
-                setViewer(null);
-              }}
-            >
-              编辑
-            </Button>
-          ) : null
+        width={960}
+        footer={
+          viewer
+            ? [
+                canWrite ? (
+                  <Button
+                    key="edit"
+                    type="primary"
+                    onClick={() => {
+                      setEditor({ formCode: viewer.formCode, recordId: viewer.recordId });
+                      setViewer(null);
+                    }}
+                  >
+                    编辑
+                  </Button>
+                ) : null,
+                <Button key="close" onClick={() => setViewer(null)}>
+                  关闭
+                </Button>
+              ]
+            : null
         }
       >
         {viewer ? (
@@ -873,7 +1077,7 @@ export function AppRuntime({
             formCode={viewer.formCode}
             recordId={viewer.recordId}
             reloadKey={viewerKey}
-            readOnly={archived || mode === 'preview'}
+            readOnly={readOnly}
             approvalInstanceId={viewer.approvalInstanceId}
             focusApproval={viewer.focusApproval}
             onRecordsChanged={() => setReloadKey((current) => current + 1)}
@@ -882,9 +1086,10 @@ export function AppRuntime({
       </DetailDrawer>
 
       <DetailDrawer
-        open={editor !== null}
+        open={Boolean(editor)}
         title={editor?.recordId ? '编辑记录' : '新建记录'}
         onClose={() => setEditor(null)}
+        width={860}
       >
         {editor ? (
           <FormRuntime
@@ -892,17 +1097,13 @@ export function AppRuntime({
             fixedFormCode={editor.formCode}
             recordId={editor.recordId}
             embedded
-            onSaved={(recordId) => {
+            onSaved={() => {
               setEditor(null);
               setReloadKey((current) => current + 1);
-              if (recordId) {
-                setViewer({ formCode: editor.formCode, recordId });
-                setViewerKey((current) => current + 1);
-              }
             }}
           />
         ) : null}
       </DetailDrawer>
-    </Space>
+    </>
   );
 }

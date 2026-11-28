@@ -344,6 +344,10 @@ public record SchemaApp(
         Set<String> tableIds = tables.stream().map(SchemaTable::id).collect(HashSet::new, Set::add, Set::addAll);
         Set<String> formIds = forms.stream().map(SchemaForm::id).collect(HashSet::new, Set::add, Set::addAll);
         Set<String> viewIds = views.stream().map(SchemaView::id).collect(HashSet::new, Set::add, Set::addAll);
+        Set<String> groupIds = menus.stream()
+                .filter(menu -> menu.menuType() == MenuType.GROUP && !menu.deleted())
+                .map(SchemaMenu::id)
+                .collect(HashSet::new, Set::add, Set::addAll);
 
         for (SchemaMenu menu : menus) {
             if (!Objects.equals(id, menu.appId())) {
@@ -362,6 +366,7 @@ public record SchemaApp(
             }
 
             boolean targetExists = switch (menu.menuType()) {
+                case GROUP -> true;
                 case VIEW -> viewIds.contains(menu.targetId());
                 case FORM -> formIds.contains(menu.targetId());
                 case TABLE -> tableIds.contains(menu.targetId());
@@ -369,6 +374,15 @@ public record SchemaApp(
             if (!targetExists) {
                 throw new IllegalArgumentException(
                         "菜单 " + menu.code() + " 指向不存在的" + menu.menuType() + ": " + menu.targetId());
+            }
+
+            // 叶子菜单的 ext.groupId（若存在）必须指向应用内的分组节点。
+            if (menu.menuType() != MenuType.GROUP
+                    && menu.ext().get("groupId") instanceof String groupId
+                    && !groupId.isBlank()
+                    && !groupIds.contains(groupId)) {
+                throw new IllegalArgumentException(
+                        "菜单 " + menu.code() + " 归属的分组不存在: " + groupId);
             }
         }
     }

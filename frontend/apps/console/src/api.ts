@@ -470,11 +470,13 @@ export interface MenuSummary {
   menuCode: string;
   displayName: string;
   icon?: string | null;
-  menuType: 'VIEW' | 'FORM' | 'TABLE';
+  menuType: 'VIEW' | 'FORM' | 'TABLE' | 'GROUP';
   targetId: string;
   targetCode?: string | null;
   formCode?: string | null;
   layout?: PageLayout | null;
+  /** 叶子菜单归属的分组菜单 id（ext.groupId）；分组节点与未分组菜单为 null。 */
+  groupId?: string | null;
 }
 
 export interface DepartmentView {

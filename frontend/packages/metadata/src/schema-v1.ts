@@ -453,7 +453,7 @@ export interface SchemaForm extends AuditInfo {
 }
 
 export type ViewType = 'GRID';
-export type MenuType = 'VIEW' | 'FORM' | 'TABLE';
+export type MenuType = 'VIEW' | 'FORM' | 'TABLE' | 'GROUP';
 
 export interface ViewColumn {
   fieldId: Ulid;

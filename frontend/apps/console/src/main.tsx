@@ -6,12 +6,16 @@ import { ThemeProvider } from '@daos/app-shell';
 import { SkeletonCard } from '@daos/ui';
 import './app.css';
 import { AUTH_EXPIRED_EVENT, api, tokenStore } from './api';
+import { parseRoute } from './routes';
 
 const LoginPage = lazy(() =>
   import('./LoginPage').then((module) => ({ default: module.LoginPage }))
 );
 const ModelerPage = lazy(() =>
   import('./ModelerPage').then((module) => ({ default: module.ModelerPage }))
+);
+const AppRunShell = lazy(() =>
+  import('./AppRunShell').then((module) => ({ default: module.AppRunShell }))
 );
 
 /** 应用启动/懒加载占位：骨架屏保持页面版式稳定，替代全屏 Spin。 */
@@ -43,6 +47,8 @@ function Console() {
   const location = useLocation();
   const navigate = useNavigate();
   const isLoginPath = location.pathname === '/login';
+  // /app/... 运行态（含裸地址 /apps/:appId）走独立运行外壳，脱离控制台布局。
+  const isRunRoute = parseRoute(location)?.key === 'run';
   const nextTarget = new URLSearchParams(location.search).get('next');
 
   // 未登录：统一跳到登录页 /login，并用 next 记住来时地址（登录后原位恢复）。
@@ -110,7 +116,11 @@ function Console() {
             // 已登录访问 /login 时上方 effect 会立即回跳，这里短暂渲染登录页。
             <LoginPage onLoggedIn={() => setAuth('authenticated')} />
           ) : auth === 'authenticated' ? (
-            <ModelerPage onLogout={logout} displayName={displayName} />
+            isRunRoute ? (
+              <AppRunShell onLogout={logout} displayName={displayName} />
+            ) : (
+              <ModelerPage onLogout={logout} displayName={displayName} />
+            )
           ) : (
             // 未登录的其他地址：effect 正在跳 /login，先渲染登录页避免骨架屏闪烁。
             <LoginPage onLoggedIn={() => setAuth('authenticated')} />

@@ -107,6 +107,7 @@ public final class AppHealthService {
             List<String> problems = new ArrayList<>();
 
             boolean targetAlive = switch (menu.menuType()) {
+                case GROUP -> true;
                 case VIEW -> index.views.containsKey(menu.targetId());
                 case FORM -> index.forms.containsKey(menu.targetId());
                 case TABLE -> index.tables.containsKey(menu.targetId());
@@ -558,6 +559,7 @@ public final class AppHealthService {
             case VIEW -> "视图";
             case FORM -> "表单";
             case TABLE -> "数据表";
+            case GROUP -> "分组";
         };
     }
 

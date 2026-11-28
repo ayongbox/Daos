@@ -336,7 +336,7 @@ export function AppWorkbench({
               style={{ ...btnStyle, ...btnGhostStyle }}
             >
               <PlayCircleOutlined />
-              预览运行态
+              预览
             </button>
             <button
               type="button"
