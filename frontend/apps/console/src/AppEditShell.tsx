@@ -8,7 +8,8 @@ const MONO = tokens.fontFamilyMono;
 
 /**
  * 应用编辑独立壳：应用内全部搭建页面共用，没有左侧菜单，只有一条 56px 顶栏。
- * 顶栏 = 品牌 Daos + 竖线 + 面包屑「应用中心 / 应用名（/ 能力名）」+ 搜索(⌘K) + 版本记录 + 头像。
+ * 顶栏 = 品牌 Daos + 竖线 + 面包屑「应用中心 / 应用名（/ 能力名）」+ 搜索(⌘K) + 版本记录 + 头像 + 行内动作。
+ * actions 为草稿动作插槽（预览迁移/迁移历史/保存草稿/发布），落在顶栏最右（设计稿「发布」位置）；
  * toolbar/status 为可选槽：工作台首页不留 toolbar（操作都在页面里），状态条由工作台自带。
  */
 export function AppEditShell({
@@ -25,6 +26,7 @@ export function AppEditShell({
   versionsOpen,
   onVersionsOpenChange,
   fill,
+  actions,
   toolbar,
   status,
   children
@@ -43,6 +45,8 @@ export function AppEditShell({
   onVersionsOpenChange: (open: boolean) => void;
   /** 子内容自带滚动与底栏（工作台首页）时置 true：主区不留内边距、不滚动。 */
   fill?: boolean;
+  /** 顶栏右侧行内动作（预览迁移/迁移历史/保存草稿/发布）：设计稿把发布放在顶栏最右。 */
+  actions?: ReactNode;
   toolbar?: ReactNode;
   status?: ReactNode;
   children: ReactNode;
@@ -162,6 +166,7 @@ export function AppEditShell({
             {userLabel.slice(0, 1)}
           </Avatar>
         </Dropdown>
+        {actions}
       </header>
       {toolbar ? (
         <div

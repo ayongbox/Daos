@@ -171,7 +171,7 @@ const NAV_LABELS: Record<NavKey, string> = {
   'admin-audit': '审计日志'
 };
 
-/** 展示草稿操作按钮（预览迁移/迁移历史/保存草稿/发布）的导航项。 */
+/** 顶栏展示草稿动作按钮（预览迁移/迁移历史/保存草稿/发布）的导航项。 */
 const DRAFT_ACTION_KEYS = new Set<NavKey>(['home', 'model', 'form', 'view', 'page', 'release']);
 
 /** 顶栏搜索触发器的 ⌘K 键帽：20×20 方块（设计稿 .searchtrig .kbd）。 */
@@ -673,32 +673,31 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
           </Dropdown>
         </Space>
       }
+      actions={
+        appId && draft && selectedKey !== 'home' && DRAFT_ACTION_KEYS.has(selectedKey) ? (
+          <Space size={8} style={{ flex: 'none' }}>
+            <Button type="text" onClick={() => openRelease('migration')}>
+              预览迁移
+            </Button>
+            <Button type="text" onClick={() => openRelease('history')}>
+              迁移历史
+            </Button>
+            <Button onClick={saveDraft} disabled={!dirty} loading={loading}>
+              保存草稿
+            </Button>
+            <Tooltip title={dirty ? '请先保存草稿' : undefined}>
+              <Button type="primary" onClick={() => openRelease('preflight')} disabled={dirty}>
+                发布
+              </Button>
+            </Tooltip>
+          </Space>
+        ) : undefined
+      }
       toolbar={
         selectedKey === 'home' ? undefined : selectedKey === 'apps' ? (
           <AppCenterToolbar apps={apps} filters={appCenterFilters} focusSignal={searchSignal} />
-        ) : (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
+        ) : DRAFT_ACTION_KEYS.has(selectedKey) ? undefined : (
           <Typography.Text strong>{NAV_LABELS[selectedKey]}</Typography.Text>
-          <div style={{ flex: 1 }} />
-          {appId && draft && DRAFT_ACTION_KEYS.has(selectedKey) ? (
-            <Space size={8} wrap>
-              <Button type="text" onClick={() => openRelease('migration')}>
-                预览迁移
-              </Button>
-              <Button type="text" onClick={() => openRelease('history')}>
-                迁移历史
-              </Button>
-              <Button onClick={saveDraft} disabled={!dirty} loading={loading}>
-                保存草稿
-              </Button>
-              <Tooltip title={dirty ? '请先保存草稿' : undefined}>
-                <Button type="primary" onClick={() => openRelease('preflight')} disabled={dirty}>
-                  发布
-                </Button>
-              </Tooltip>
-            </Space>
-          ) : null}
-        </div>
         )
       }
       status={
@@ -944,6 +943,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
  */
 function Shell({
   app,
+  actions,
   children,
   ...global
 }: {
@@ -962,11 +962,12 @@ function Shell({
     displayName?: string;
     onLogout: () => void;
   };
+  actions?: ReactNode;
   children: ReactNode;
 } & Omit<ComponentProps<typeof AppShell>, 'children'>) {
   if (app) {
     return (
-      <AppEditShell {...app} toolbar={global.toolbar} status={global.status}>
+      <AppEditShell {...app} actions={actions} toolbar={global.toolbar} status={global.status}>
         {children}
       </AppEditShell>
     );
