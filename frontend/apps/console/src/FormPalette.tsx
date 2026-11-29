@@ -106,6 +106,7 @@ function ComponentChip({ item, onAdd }: { item: PaletteComponentItem; onAdd: (it
           alignItems: 'center',
           gap: 6,
           padding: '0 8px',
+          overflow: 'hidden',
           cursor: 'grab',
           fontSize: 13,
           color: hover ? tokens.colorPrimary : tokens.colorTextPrimary,
@@ -224,14 +225,14 @@ export function FormPalette({
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 8px 12px' }}>
         <GroupTitle title="基础字段" />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: '2px 4px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, padding: '2px 4px' }}>
           {BASIC_ITEMS.filter((item) => matchKeyword(item.label)).map((item) => (
             <ComponentChip key={item.label} item={item} onAdd={handleAdd} />
           ))}
         </div>
 
         <GroupTitle title="布局与计算" />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: '2px 4px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, padding: '2px 4px' }}>
           {LAYOUT_ITEMS.filter((item) => matchKeyword(item.label)).map((item) => (
             <ComponentChip key={item.label} item={item} onAdd={handleAdd} />
           ))}
