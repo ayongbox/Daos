@@ -572,6 +572,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
               appName: draft?.displayName ?? summary?.displayName ?? '应用',
               capabilityLabel: selectedKey === 'home' ? undefined : NAV_LABELS[selectedKey],
               fill: selectedKey === 'home' || selectedKey === 'form',
+              hideSearch: selectedKey === 'form',
               versionsOpen,
               onVersionsOpenChange: setVersionsOpen,
               onBackToApps: () => switchApp(null),
@@ -961,6 +962,7 @@ function Shell({
     onRefresh: () => void;
     displayName?: string;
     onLogout: () => void;
+    hideSearch?: boolean;
   };
   actions?: ReactNode;
   children: ReactNode;

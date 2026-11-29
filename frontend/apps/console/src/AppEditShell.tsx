@@ -20,6 +20,7 @@ export function AppEditShell({
   onBackToHome,
   onOpenSearch,
   onGoRelease,
+  hideSearch,
   displayName,
   onLogout,
   onRefresh,
@@ -38,6 +39,8 @@ export function AppEditShell({
   onBackToHome: () => void;
   onOpenSearch: () => void;
   onGoRelease: () => void;
+  /** 表单设计页不留顶栏搜索入口（⌘K 快捷键仍可用）。 */
+  hideSearch?: boolean;
   displayName?: string;
   onLogout: () => void;
   onRefresh: () => void;
@@ -92,6 +95,7 @@ export function AppEditShell({
           )}
         </nav>
         <div style={{ flex: 1 }} />
+        {hideSearch ? null : (
         <button
           type="button"
           onClick={onOpenSearch}
@@ -118,6 +122,7 @@ export function AppEditShell({
           <Kbd>⌘</Kbd>
           <Kbd>K</Kbd>
         </button>
+        )}
         <button
           type="button"
           onClick={() => onVersionsOpenChange(true)}
