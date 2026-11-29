@@ -122,7 +122,9 @@ function ComponentChip({ item, onAdd }: { item: PaletteComponentItem; onAdd: (it
             flex: 'none'
           }}
         />
-        {item.label}
+        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {item.label}
+        </span>
       </div>
     </Tooltip>
   );
@@ -220,7 +222,7 @@ export function FormPalette({
         />
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px 12px' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 8px 12px' }}>
         <GroupTitle title="基础字段" />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: '2px 4px' }}>
           {BASIC_ITEMS.filter((item) => matchKeyword(item.label)).map((item) => (
