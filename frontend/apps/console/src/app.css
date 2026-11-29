@@ -185,6 +185,58 @@ body {
   color: var(--dd-primary);
 }
 
+/* 顶栏设计器页签：复刻设计稿 .dtab（36px 页签，active 主色底 + 主色字 + 500 字重）。 */
+.daos-dtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--dd-radius-s);
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--dd-t2);
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out;
+}
+.daos-dtab:hover {
+  background-color: var(--dd-fill);
+  color: var(--dd-t1);
+}
+.daos-dtab.on,
+.daos-dtab.on:hover {
+  background-color: var(--dd-primary-bg);
+  color: var(--dd-primary);
+  font-weight: 500;
+}
+
+/* 顶栏图标钮：复刻设计稿 .tbtn（36×36 图标钮，hover 填充底+主文字，悬停提示标注语义）。 */
+.daos-tbtn {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--dd-radius-s);
+  background: transparent;
+  color: var(--dd-t2);
+  font-size: 18px;
+  cursor: pointer;
+  flex: none;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out;
+}
+.daos-tbtn:hover:enabled {
+  background-color: var(--dd-fill);
+  color: var(--dd-t1);
+}
+.daos-tbtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* 检查器页签：复刻 .tab（13px 文字页签，active 主色 + 500 字重 + 2px 主色下划线）。 */
 .daos-ftab {
   position: relative;

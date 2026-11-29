@@ -1,5 +1,5 @@
-import { type ReactNode } from 'react';
-import { Avatar, Dropdown } from 'antd';
+import { type CSSProperties, type ReactNode } from 'react';
+import { Avatar, Dropdown, Tooltip } from 'antd';
 import { BranchesOutlined, LogoutOutlined, SearchOutlined } from '@ant-design/icons';
 import { tokens } from '@daos/ui';
 import { AppVersionsDrawer } from './AppVersionsDrawer';
@@ -8,7 +8,8 @@ const MONO = tokens.fontFamilyMono;
 
 /**
  * 应用编辑独立壳：应用内全部搭建页面共用，没有左侧菜单，只有一条 56px 顶栏。
- * 顶栏 = 品牌 Daos + 竖线 + 面包屑「应用中心 / 应用名（/ 能力名）」+ 搜索(⌘K) + 版本记录 + 头像 + 行内动作。
+ * 顶栏 = 品牌 Daos + 竖线 + 面包屑「应用中心 / 应用名（/ 能力名）」+ 设计器页签 + 搜索(⌘K) + 版本记录 + 头像 + 行内动作。
+ * tabs 为设计器页签插槽（数据建模器/表单设计器/页面设计器，设计稿 .dtabs），落在面包屑之后；
  * actions 为草稿动作插槽（预览迁移/迁移历史/保存草稿/发布），落在顶栏最右（设计稿「发布」位置）；
  * toolbar/status 为可选槽：工作台首页不留 toolbar（操作都在页面里），状态条由工作台自带。
  */
@@ -28,6 +29,7 @@ export function AppEditShell({
   onVersionsOpenChange,
   fill,
   actions,
+  tabs,
   toolbar,
   status,
   children
@@ -50,6 +52,8 @@ export function AppEditShell({
   fill?: boolean;
   /** 顶栏右侧行内动作（预览迁移/迁移历史/保存草稿/发布）：设计稿把发布放在顶栏最右。 */
   actions?: ReactNode;
+  /** 顶栏设计器页签（数据建模器/表单设计器/页面设计器）：落在面包屑之后（设计稿 .dtabs）。 */
+  tabs?: ReactNode;
   toolbar?: ReactNode;
   status?: ReactNode;
   children: ReactNode;
@@ -57,13 +61,21 @@ export function AppEditShell({
   const userLabel = displayName?.trim() || '未登录';
   return (
     <div
-      style={{
-        height: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        background: tokens.colorBgLayout
-      }}
+      style={
+        {
+          height: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          background: tokens.colorBgLayout,
+          '--dd-t1': tokens.colorTextPrimary,
+          '--dd-t2': tokens.colorTextSecondaryStrong,
+          '--dd-fill': tokens.colorFillTertiary,
+          '--dd-primary': tokens.colorPrimary,
+          '--dd-primary-bg': tokens.colorPrimaryBg,
+          '--dd-radius-s': `${tokens.radiusSm}px`
+        } as CSSProperties
+      }
     >
       <header
         style={{
@@ -81,19 +93,57 @@ export function AppEditShell({
           D<span style={{ color: tokens.colorPrimary }}>a</span>os
         </div>
         <div style={{ width: 1, height: 24, background: tokens.colorBorder, flex: 'none' }} />
-        <nav style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, minWidth: 0 }}>
+        <nav
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: 14,
+            minWidth: 0,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden'
+          }}
+        >
           <CrumbLink label="应用中心" onClick={onBackToApps} />
           <span style={{ color: tokens.colorTextDisabled }}>/</span>
           {capabilityLabel ? (
             <>
               <CrumbLink label={appName} onClick={onBackToHome} />
               <span style={{ color: tokens.colorTextDisabled }}>/</span>
-              <span style={{ color: tokens.colorTextPrimary, fontWeight: 500 }}>{capabilityLabel}</span>
+              <span
+                style={{
+                  color: tokens.colorTextPrimary,
+                  fontWeight: 500,
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {capabilityLabel}
+              </span>
             </>
           ) : (
-            <span style={{ color: tokens.colorTextPrimary, fontWeight: 500 }}>{appName}</span>
+            <span
+              style={{
+                color: tokens.colorTextPrimary,
+                fontWeight: 500,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {appName}
+            </span>
           )}
         </nav>
+        {tabs ? (
+          <>
+            <span style={{ width: 1, height: 24, background: tokens.colorBorder, flex: 'none' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 'none' }}>{tabs}</div>
+          </>
+        ) : null}
         <div style={{ flex: 1 }} />
         {hideSearch ? null : (
         <button
@@ -123,28 +173,16 @@ export function AppEditShell({
           <Kbd>K</Kbd>
         </button>
         )}
-        <button
-          type="button"
-          onClick={() => onVersionsOpenChange(true)}
-          style={{
-            height: 36,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '0 16px',
-            border: `1px solid ${tokens.colorBorder}`,
-            borderRadius: 6,
-            background: tokens.colorBgContainer,
-            color: tokens.colorTextPrimary,
-            fontSize: 14,
-            fontWeight: 500,
-            cursor: 'pointer',
-            fontFamily: 'inherit'
-          }}
-        >
-          <BranchesOutlined />
-          版本记录
-        </button>
+        <Tooltip title="版本记录">
+          <button
+            type="button"
+            aria-label="版本记录"
+            onClick={() => onVersionsOpenChange(true)}
+            className="daos-tbtn"
+          >
+            <BranchesOutlined />
+          </button>
+        </Tooltip>
         <Dropdown
           trigger={['click']}
           menu={{
@@ -240,7 +278,12 @@ function CrumbLink({ label, onClick }: { label: string; onClick: () => void }) {
         cursor: 'pointer',
         fontSize: 14,
         fontFamily: 'inherit',
-        transition: `color 0.15s`
+        transition: `color 0.15s`,
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        flexShrink: 1
       }}
       onMouseEnter={(event) => {
         event.currentTarget.style.color = tokens.colorPrimary;

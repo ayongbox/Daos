@@ -19,7 +19,15 @@ import {
   Typography
 } from 'antd';
 import { useBlocker, useLocation, useNavigate } from 'react-router-dom';
-import { LogoutOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import {
+  EyeOutlined,
+  HistoryOutlined,
+  LoadingOutlined,
+  LogoutOutlined,
+  PlusOutlined,
+  SaveOutlined,
+  SearchOutlined
+} from '@ant-design/icons';
 import { SkeletonCard, tokens } from '@daos/ui';
 import { AppShell, type AppNavNode } from '@daos/app-shell';
 import { ApiError } from '@daos/sdk';
@@ -173,6 +181,40 @@ const NAV_LABELS: Record<NavKey, string> = {
 
 /** 顶栏展示草稿动作按钮（预览迁移/迁移历史/保存草稿/发布）的导航项。 */
 const DRAFT_ACTION_KEYS = new Set<NavKey>(['home', 'model', 'form', 'view', 'page', 'release']);
+
+/** 顶栏设计器页签（设计稿 .dtabs，图标 i-table/i-form/i-layout）：同一应用下三个设计器一键切换。 */
+const DESIGNER_TABS: Array<{ key: NavKey; label: string; icon: ReactNode }> = [
+  {
+    key: 'model',
+    label: '数据建模器',
+    icon: (
+      <>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M3 10h18M10 10v10" />
+      </>
+    )
+  },
+  {
+    key: 'form',
+    label: '表单设计器',
+    icon: (
+      <>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M7 9h10M7 13h6" />
+      </>
+    )
+  },
+  {
+    key: 'page',
+    label: '页面设计器',
+    icon: (
+      <>
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M3 10h18M12 10v10" />
+      </>
+    )
+  }
+];
 
 /** 顶栏搜索触发器的 ⌘K 键帽：20×20 方块（设计稿 .searchtrig .kbd）。 */
 const KBD_STYLE = {
@@ -570,7 +612,10 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
           ? {
               appId,
               appName: draft?.displayName ?? summary?.displayName ?? '应用',
-              capabilityLabel: selectedKey === 'home' ? undefined : NAV_LABELS[selectedKey],
+              capabilityLabel:
+                selectedKey === 'home' || DESIGNER_TABS.some((tab) => tab.key === selectedKey)
+                  ? undefined
+                  : NAV_LABELS[selectedKey],
               fill: selectedKey === 'home' || selectedKey === 'form',
               hideSearch: selectedKey === 'form',
               versionsOpen,
@@ -674,18 +719,70 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
           </Dropdown>
         </Space>
       }
+      tabs={
+        inAppEdit && appId
+          ? DESIGNER_TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                className={`daos-dtab${selectedKey === tab.key ? ' on' : ''}`}
+                onClick={() => openSection(tab.key)}
+              >
+                <svg
+                  width={16}
+                  height={16}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ flex: 'none' }}
+                  aria-hidden="true"
+                >
+                  {tab.icon}
+                </svg>
+                {tab.label}
+              </button>
+            ))
+          : undefined
+      }
       actions={
         appId && draft && selectedKey !== 'home' && DRAFT_ACTION_KEYS.has(selectedKey) ? (
           <Space size={8} style={{ flex: 'none' }}>
-            <Button type="text" onClick={() => openRelease('migration')}>
-              预览迁移
-            </Button>
-            <Button type="text" onClick={() => openRelease('history')}>
-              迁移历史
-            </Button>
-            <Button onClick={saveDraft} disabled={!dirty} loading={loading}>
-              保存草稿
-            </Button>
+            <Tooltip title="预览迁移">
+              <button
+                type="button"
+                aria-label="预览迁移"
+                onClick={() => openRelease('migration')}
+                className="daos-tbtn"
+              >
+                <EyeOutlined />
+              </button>
+            </Tooltip>
+            <Tooltip title="迁移历史">
+              <button
+                type="button"
+                aria-label="迁移历史"
+                onClick={() => openRelease('history')}
+                className="daos-tbtn"
+              >
+                <HistoryOutlined />
+              </button>
+            </Tooltip>
+            <Tooltip title={dirty ? '保存草稿' : '没有待保存的改动'}>
+              <span style={{ display: 'inline-flex' }}>
+                <button
+                  type="button"
+                  aria-label="保存草稿"
+                  onClick={saveDraft}
+                  disabled={!dirty || loading}
+                  className="daos-tbtn"
+                >
+                  {loading ? <LoadingOutlined spin /> : <SaveOutlined />}
+                </button>
+              </span>
+            </Tooltip>
             <Tooltip title={dirty ? '请先保存草稿' : undefined}>
               <Button type="primary" onClick={() => openRelease('preflight')} disabled={dirty}>
                 发布
@@ -945,6 +1042,7 @@ export function ModelerPage({ onLogout, displayName }: { onLogout: () => void; d
 function Shell({
   app,
   actions,
+  tabs,
   children,
   ...global
 }: {
@@ -965,11 +1063,12 @@ function Shell({
     hideSearch?: boolean;
   };
   actions?: ReactNode;
+  tabs?: ReactNode;
   children: ReactNode;
 } & Omit<ComponentProps<typeof AppShell>, 'children'>) {
   if (app) {
     return (
-      <AppEditShell {...app} actions={actions} toolbar={global.toolbar} status={global.status}>
+      <AppEditShell {...app} actions={actions} tabs={tabs} toolbar={global.toolbar} status={global.status}>
         {children}
       </AppEditShell>
     );
