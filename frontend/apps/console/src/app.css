@@ -162,3 +162,57 @@ body {
 .daos-seg.ant-segmented .ant-segmented-thumb {
   display: none;
 }
+
+/* ── 表单设计器工具栏工具钮 / 检查器页签：复刻设计稿 .tool / .tab ── */
+/* 色值由组件内联注入的 --dd-* 变量提供（源自 tokens），此处只定义交互态，不写死色值。 */
+.daos-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--dd-t2);
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out;
+}
+.daos-tool:hover {
+  background-color: var(--dd-fill);
+  color: var(--dd-t1);
+}
+.daos-tool.on,
+.daos-tool.on:hover {
+  background-color: var(--dd-primary-bg);
+  color: var(--dd-primary);
+}
+
+/* 检查器页签：复刻 .tab（13px 文字页签，active 主色 + 500 字重 + 2px 主色下划线）。 */
+.daos-ftab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--dd-t2);
+  cursor: pointer;
+  transition: color 0.15s ease-out;
+}
+.daos-ftab:hover {
+  color: var(--dd-t1);
+}
+.daos-ftab.on,
+.daos-ftab.on:hover {
+  color: var(--dd-primary);
+  font-weight: 500;
+}
+.daos-ftab.on::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--dd-primary);
+}

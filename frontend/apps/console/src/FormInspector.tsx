@@ -179,7 +179,12 @@ export function FormInspector({
         borderLeft: `1px solid ${tokens.colorBorder}`,
         display: 'flex',
         flexDirection: 'column',
-        minHeight: 0
+        minHeight: 0,
+        ...({
+          '--dd-t1': tokens.colorTextPrimary,
+          '--dd-t2': tokens.colorTextSecondaryStrong,
+          '--dd-primary': tokens.colorPrimary
+        } as React.CSSProperties)
       }}
     >
       {/* 头部 */}
@@ -218,29 +223,10 @@ export function FormInspector({
           <button
             key={item.value}
             type="button"
+            className={tab === item.value ? 'daos-ftab on' : 'daos-ftab'}
             onClick={() => onTabChange(item.value)}
-            style={{
-              position: 'relative',
-              padding: '0 12px',
-              fontSize: 13,
-              fontWeight: tab === item.value ? 500 : 400,
-              color: tab === item.value ? tokens.colorPrimary : tokens.colorTextSecondary,
-              transition: 'all 0.15s ease-out'
-            }}
           >
             {item.label}
-            {tab === item.value ? (
-              <span
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  right: 0,
-                  bottom: -1,
-                  height: 2,
-                  background: tokens.colorPrimary
-                }}
-              />
-            ) : null}
           </button>
         ))}
       </div>

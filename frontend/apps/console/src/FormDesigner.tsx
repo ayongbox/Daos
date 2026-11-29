@@ -4,11 +4,10 @@
  * 组件面板 + 表单画布 + 属性检查器（属性 / 校验 / 联动）。
  * 字段语义只来自元数据，组件仅决定交互形态。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   App as AntApp,
   Button,
-  Divider,
   Form,
   Input,
   InputNumber,
@@ -35,6 +34,40 @@ import { FormCanvas } from './FormCanvas';
 import { FormInspector, type FormInspectorTab } from './FormInspector';
 import { FormPalette, type PaletteComponentItem } from './FormPalette';
 import { DEFAULT_LAYOUT, type FormDragPayload } from './formShared';
+
+/** 工具栏线性图标（设计稿 svg.ic：24 视框 / 1.5 线宽 / currentColor）。 */
+const TOOL_ICON_PATHS: Record<string, React.ReactNode> = {
+  cursor: <path d="M4 4l7.07 16.97 2.51-7.39 7.39-2.51z" />,
+  move: <path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3" />,
+  bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
+  checkc: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 12.5l2.5 2.5 5-6" />
+    </>
+  ),
+  minus: <path d="M5 12h14" />,
+  plus: <path d="M12 5v14M5 12h14" />
+};
+
+function ToolIcon({ name, size = 16 }: { name: string; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ flex: 'none' }}
+      aria-hidden="true"
+    >
+      {TOOL_ICON_PATHS[name]}
+    </svg>
+  );
+}
 
 function isComputed(type: FieldLogicalType): boolean {
   return type === 'rollup' || type === 'formula' || type === 'auto_number';
@@ -544,7 +577,14 @@ export function FormDesigner({
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          padding: '0 12px'
+          padding: '0 12px',
+          ...({
+            '--dd-t1': tokens.colorTextPrimary,
+            '--dd-t2': tokens.colorTextSecondaryStrong,
+            '--dd-fill': tokens.colorFillTertiary,
+            '--dd-primary': tokens.colorPrimary,
+            '--dd-primary-bg': tokens.colorPrimaryBg
+          } as CSSProperties)
         }}
       >
         <Select
@@ -560,47 +600,36 @@ export function FormDesigner({
         <Button icon={<PlusOutlined />} disabled={draft.tables.length === 0} onClick={openCreate}>
           新建
         </Button>
-        <Divider type="vertical" />
+        <div style={{ width: 1, height: 24, margin: '0 6px', background: tokens.colorBorder, flex: 'none' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           {([
-            { label: '选择', value: 'select' },
-            { label: '平移', value: 'pan' },
-            { label: '联动规则', value: 'rule' }
+            { label: '选择', value: 'select', icon: 'cursor' },
+            { label: '平移', value: 'pan', icon: 'move' },
+            { label: '联动规则', value: 'rule', icon: 'bolt' }
           ] as const).map((item) => (
             <button
               key={item.value}
               type="button"
+              className={tool === item.value ? 'daos-tool on' : 'daos-tool'}
+              style={{ height: 32, padding: '0 8px', borderRadius: tokens.radiusSm, fontSize: 13 }}
               onClick={() => {
                 setTool(item.value);
                 if (item.value === 'rule') setTab('linkage');
               }}
-              style={{
-                height: 32,
-                padding: '0 8px',
-                borderRadius: tokens.radiusSm,
-                fontSize: 13,
-                background: tool === item.value ? tokens.colorPrimaryBg : 'transparent',
-                color: tool === item.value ? tokens.colorPrimary : tokens.colorTextSecondary,
-                transition: 'all 0.15s ease-out'
-              }}
             >
+              <ToolIcon name={item.icon} />
               {item.label}
             </button>
           ))}
         </div>
-        <Divider type="vertical" />
+        <div style={{ width: 1, height: 24, margin: '0 6px', background: tokens.colorBorder, flex: 'none' }} />
         <button
           type="button"
+          className="daos-tool"
+          style={{ height: 32, padding: '0 8px', borderRadius: tokens.radiusSm, fontSize: 13 }}
           onClick={runValidation}
-          style={{
-            height: 32,
-            padding: '0 8px',
-            borderRadius: tokens.radiusSm,
-            fontSize: 13,
-            color: tokens.colorTextSecondary,
-            transition: 'all 0.15s ease-out'
-          }}
         >
+          <ToolIcon name="checkc" />
           校验
         </button>
         {warnings.length > 0 ? (
@@ -625,6 +654,7 @@ export function FormDesigner({
         ) : null}
         <div style={{ flex: 1 }} />
         <Segmented
+          className="daos-seg"
           value={preview ? 'preview' : 'edit'}
           options={[
             { label: '编辑', value: 'edit' },
@@ -648,20 +678,38 @@ export function FormDesigner({
         >
           <button
             type="button"
+            title="缩小"
             onClick={() => setZoom((value) => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))}
-            style={{ width: 26, height: 26, borderRadius: 4, color: tokens.colorTextSecondary, fontSize: 14 }}
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 4,
+              color: tokens.colorTextSecondary,
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer'
+            }}
           >
-            −
+            <ToolIcon name="minus" size={14} />
           </button>
           <span style={{ fontFamily: tokens.fontFamilyMono, fontSize: 12, width: 44, textAlign: 'center' }}>
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
+            title="放大"
             onClick={() => setZoom((value) => Math.min(1.5, Math.round((value + 0.1) * 10) / 10))}
-            style={{ width: 26, height: 26, borderRadius: 4, color: tokens.colorTextSecondary, fontSize: 14 }}
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 4,
+              color: tokens.colorTextSecondary,
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer'
+            }}
           >
-            +
+            <ToolIcon name="plus" size={14} />
           </button>
         </div>
       </div>
