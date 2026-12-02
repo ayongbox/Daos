@@ -40,8 +40,8 @@ import io.github.ayongbox.daos.runtime.store.InMemoryReleaseTaskStore;
 import io.github.ayongbox.daos.runtime.store.InMemorySnapshotStore;
 import io.github.ayongbox.daos.web.auth.DaosPermissionChecker;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
-import io.github.ayongbox.daos.web.schema.ReleaseController;
-import io.github.ayongbox.daos.web.schema.SchemaEvolutionController;
+import io.github.ayongbox.daos.web.release.ReleaseController;
+import io.github.ayongbox.daos.web.release.SchemaEvolutionController;
 import io.github.ayongbox.daos.web.support.ApiExceptionHandler;
 
 import org.h2.jdbcx.JdbcDataSource;

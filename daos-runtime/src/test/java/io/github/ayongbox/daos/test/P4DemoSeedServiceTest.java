@@ -10,7 +10,7 @@ import io.github.ayongbox.daos.core.metadata.identity.OrgMember;
 import io.github.ayongbox.daos.core.pipeline.Dialect;
 import io.github.ayongbox.daos.runtime.app.AppHealthService;
 import io.github.ayongbox.daos.runtime.app.AppService;
-import io.github.ayongbox.daos.runtime.app.P4DemoSeedService;
+import io.github.ayongbox.daos.runtime.demo.P4DemoSeedService;
 import io.github.ayongbox.daos.runtime.approval.ApprovalRecordWriter;
 import io.github.ayongbox.daos.runtime.approval.ApprovalService;
 import io.github.ayongbox.daos.runtime.attachment.RecordAttachmentService;

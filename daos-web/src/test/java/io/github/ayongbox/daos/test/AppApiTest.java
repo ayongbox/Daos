@@ -26,7 +26,7 @@ import io.github.ayongbox.daos.web.app.AppController;
 import io.github.ayongbox.daos.web.auth.DaosPermissionChecker;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
 import io.github.ayongbox.daos.web.meta.MetadataCatalogController;
-import io.github.ayongbox.daos.web.schema.SchemaEvolutionController;
+import io.github.ayongbox.daos.web.release.SchemaEvolutionController;
 import io.github.ayongbox.daos.web.support.ApiExceptionHandler;
 
 import org.h2.jdbcx.JdbcDataSource;
