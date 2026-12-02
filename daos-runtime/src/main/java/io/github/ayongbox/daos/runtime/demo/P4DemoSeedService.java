@@ -1,6 +1,7 @@
-package io.github.ayongbox.daos.runtime.app;
+package io.github.ayongbox.daos.runtime.demo;
 
 import io.github.ayongbox.daos.core.auth.Session;
+import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.core.common.Ids;
 import io.github.ayongbox.daos.core.ir.AggregateFunction;
 import io.github.ayongbox.daos.core.ir.FilterNode;

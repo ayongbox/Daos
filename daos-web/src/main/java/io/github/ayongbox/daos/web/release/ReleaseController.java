@@ -1,4 +1,4 @@
-package io.github.ayongbox.daos.web.schema;
+package io.github.ayongbox.daos.web.release;
 
 import io.github.ayongbox.baseon.core.context.SecurityUtil;
 import io.github.ayongbox.baseon.core.model.R;

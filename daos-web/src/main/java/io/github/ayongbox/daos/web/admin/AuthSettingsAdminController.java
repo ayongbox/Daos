@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Objects;
 
-import static io.github.ayongbox.daos.web.admin.AdminSessions.operator;
-import static io.github.ayongbox.daos.web.admin.AdminSessions.session;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.operator;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 
 /**
  * 租户认证设置。本地账密固定启用，OIDC 配置可读写并支持真实连通性测试。

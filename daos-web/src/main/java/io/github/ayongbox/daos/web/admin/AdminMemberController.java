@@ -21,8 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import static io.github.ayongbox.daos.web.admin.AdminSessions.operator;
-import static io.github.ayongbox.daos.web.admin.AdminSessions.session;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.operator;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 
 /**
  * 管理后台的成员管理接口。只要求登录；创建与改密会同步维护登录账号。

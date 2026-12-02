@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Objects;
 
-import static io.github.ayongbox.daos.web.admin.AdminSessions.operator;
-import static io.github.ayongbox.daos.web.admin.AdminSessions.session;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.operator;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 
 /**
  * 管理后台的字典管理接口。字典按应用隔离，权限码体系没有对应的管理动作，与

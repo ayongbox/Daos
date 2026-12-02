@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Objects;
 
-import static io.github.ayongbox.daos.web.admin.AdminSessions.operator;
-import static io.github.ayongbox.daos.web.admin.AdminSessions.session;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.operator;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 
 /**
  * 开放 API 密钥管理。明文密钥只在创建与轮换响应中出现一次。

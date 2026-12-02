@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Objects;
 
-import static io.github.ayongbox.daos.web.admin.AdminSessions.operator;
-import static io.github.ayongbox.daos.web.admin.AdminSessions.session;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.operator;
+import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 
 /**
  * 应用级权限与角色成员管理。

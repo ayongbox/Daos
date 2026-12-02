@@ -6,6 +6,10 @@
 
 ## 1. 前端页面盘点（frontend/apps/console/src）
 
+> 本文为 M6.0.1 审计时快照，文件路径与行数按当时平铺结构记录，不代表当前状态。
+> 后续已按关注点分层（`api/` `shell/` `model/` `form/` `view/` `page/` `release/` `app/` `admin/` 等），
+> 当前结构与分层规则见 [project-layout.md](../architecture/project-layout.md#控制台-src-分层)。
+
 | 文件 | 行数 | 职责 | 交互形态 |
 |---|---|---|---|
 | main.tsx | 96 | 控制台入口：登录态门控 + 懒加载 LoginPage/ModelerPage | 无路由库，auth state 手工切换 |

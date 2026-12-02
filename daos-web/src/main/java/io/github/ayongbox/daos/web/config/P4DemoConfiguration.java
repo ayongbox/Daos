@@ -6,7 +6,7 @@ import io.github.ayongbox.daos.core.spi.BusinessDomainStore;
 import io.github.ayongbox.daos.core.spi.MetadataStore;
 import io.github.ayongbox.daos.core.spi.SnapshotStore;
 import io.github.ayongbox.daos.runtime.app.AppService;
-import io.github.ayongbox.daos.runtime.app.P4DemoSeedService;
+import io.github.ayongbox.daos.runtime.demo.P4DemoSeedService;
 import io.github.ayongbox.daos.runtime.approval.ApprovalService;
 import io.github.ayongbox.daos.runtime.attachment.RecordAttachmentService;
 import io.github.ayongbox.daos.runtime.engine.ReleaseExecutionService;

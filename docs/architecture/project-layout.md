@@ -58,17 +58,29 @@ test → 全部（仅测试范围）
 
 ### 包内结构
 
-每个业务模块内部统一四层：
+模块内部按业务子域分包，子域包即领域层；仓储实现集中在 `runtime/store`，作为 infra 层：
 
 ```text
 <module>/src/main/java/io/github/ayongbox/daos/<module>/
-├── api/           对外接口与 DTO（仅 web 模块有）
-├── domain/        领域模型与领域服务
-├── infra/         仓储、外部适配、Baseon starter 集成
-└── support/       模块内工具与配置
+├── <subdomain>/   子域包：core 放契约与纯函数，runtime 放领域服务，web 放控制器与 DTO
+├── store/         仅 runtime：仓储实现（InMemory 与 jdbc/ 双实现），core/spi 的唯一实现方
+├── config/        仅 web：Spring 装配与启动配置
+└── support/       仅 web：全局异常处理等横切支持
 ```
 
-规则：`domain` 不依赖 `infra`；跨模块调用只走对方 `domain` 的公开接口，不直接引用 `infra`。
+规则：
+
+- 跨子域调用只走公开服务接口，不穿透对方内部实现；
+- `runtime/engine` 不得依赖 `runtime/store`（ArchUnit 强制）：编译与发布编排只产出计划，持久化由调用方装配；
+- `web` 子域包只放控制器与请求/响应 DTO，业务规则一律下沉 `runtime`，控制器不写 SQL；
+- `core/spi` 定义仓储与扩展点契约，实现只允许出现在 `runtime/store`。
+
+### 测试归属
+
+- 纯单元测试与被测代码同模块（`core`/`runtime`/`web`/`license` 各自的 `src/test`），只依赖本模块及其下游，改一个模块即可独立跑它的测试；
+- `daos-test` 只保留需要全模块 classpath 的用例：ArchUnit 架构规则与跨模块集成验证；
+- 各模块测试包名统一为 `io.github.ayongbox.daos.test`，跨模块迁移不改包名、不改断言；
+- 跨模块共享的测试夹具（如 `ApprovalServiceTest.Fixture`）由 `daos-runtime` 以 test-jar 产出，下游模块以 test scope 依赖，不复制夹具代码。
 
 ## 前端
 
@@ -77,6 +89,7 @@ frontend/
 ├── pnpm-workspace.yaml
 ├── apps/
 │   ├── console/                   控制台：应用管理、三个设计器、权限配置
+│   │   └── src/                   按关注点分层，见「控制台 src 分层」
 │   └── runtime/                   运行时：表单渲染、列表、审批页
 ├── packages/
 │   ├── metadata/                  元数据 TS 类型，由 schema v1 生成
@@ -100,12 +113,30 @@ frontend/
 | `packages/ui` | 设计令牌与基础组件 | 定义业务语义组件 |
 | `packages/sdk` | 接口调用、错误处理、鉴权头 | 包含 UI 逻辑 |
 
+### 控制台 src 分层
+
+`apps/console/src` 按关注点分层，页面只做编排，展示型子组件、样式常量、纯逻辑各自成文件。
+
+| 目录 | 关注点 | 内容 |
+|---|---|---|
+| `api/` | 接口访问 | 按域拆分（`client` `auth` `app` `draft` `release` `form` `view` `approval` `attachment` `org` `dict` `permission` `admin`），`index.ts` 只做门面汇出 |
+| `routing/` | 路由映射 | URL 与 NavKey 互转的纯函数，不依赖组件 |
+| `shared/` | 跨域共享 | 字段色谱、schema 工厂等无域耦合代码 |
+| `shell/` | 外壳与总装配 | 应用编辑/运行外壳、登录页、命令面板、组件画廊 |
+| `model/` `form/` `view/` `page/` | 三个设计器 | 各自的画布、面板、抽屉、字段检查器与工厂 |
+| `release/` | 发布与版本 | 发布面板、SQL 脚本、任务进度卡片、版本抽屉 |
+| `app/` | 应用域 | 应用中心、运行端与菜单分组；`workbench/` 工作台、`create/` 创建向导、`settings/` 应用设置与权限 |
+| `admin/` | 平台管理 | 成员、部门、业务域、字典、Webhook、API Key、审计、租户与认证 |
+| `runtime/` | 运行态面板 | 记录视图、审批面板、附件面板、任务中心 |
+
 ### 关键约束
 
 1. `runtime` 与 `console` 是两个独立 app，不是路由拆分：运行时需独立部署，设计器代码不进入生产运行时产物。
 2. `renderer` 与 `designer` 物理分离：`renderer` 只导出 `renderTree(tree, ctx)`，不导出底层组件，从结构上保证「设计器只产元数据、运行时只读渲染树」。
 3. `metadata` 包由后端 schema v1 生成，schema 变更时前端类型编译直接失败，不依赖文档同步。
 4. 颜色、圆角、阴影只能来自 `packages/ui`，业务包禁止写死色值；`#1677ff` 与 `2px` 圆角在 CI 中作为禁用项扫描。
+5. 控制台不使用路径别名，一律相对路径 import；跨目录搬移文件必须同步重算相对路径，以 `pnpm build` 兜底校验。
+6. 控制台单文件保持单一关注点：编排与展示分离，`api/` 只按域新增文件，不回流成巨型文件。
 
 ## 构建
 
