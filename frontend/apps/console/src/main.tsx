@@ -6,16 +6,16 @@ import { ThemeProvider } from '@daos/app-shell';
 import { SkeletonCard } from '@daos/ui';
 import './app.css';
 import { AUTH_EXPIRED_EVENT, api, tokenStore } from './api';
-import { parseRoute } from './routes';
+import { parseRoute } from './routing/routes';
 
 const LoginPage = lazy(() =>
-  import('./LoginPage').then((module) => ({ default: module.LoginPage }))
+  import('./shell/LoginPage').then((module) => ({ default: module.LoginPage }))
 );
 const ModelerPage = lazy(() =>
-  import('./ModelerPage').then((module) => ({ default: module.ModelerPage }))
+  import('./shell/ModelerPage').then((module) => ({ default: module.ModelerPage }))
 );
 const AppRunShell = lazy(() =>
-  import('./AppRunShell').then((module) => ({ default: module.AppRunShell }))
+  import('./shell/AppRunShell').then((module) => ({ default: module.AppRunShell }))
 );
 
 /** 应用启动/懒加载占位：骨架屏保持页面版式稳定，替代全屏 Spin。 */
