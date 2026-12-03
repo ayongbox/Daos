@@ -12,6 +12,8 @@ import io.github.ayongbox.daos.runtime.engine.ReleasePreflightService;
 import io.github.ayongbox.daos.runtime.engine.SchemaEvolutionService;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,7 @@ import java.util.List;
 import java.util.Objects;
 
 /** 发布预检、持久化任务、版本列表及同源回滚预览。 */
+@Tag(name = "发布管理")
 @RestController
 @RequestMapping("/api/apps/{appId}/releases")
 public class ReleaseController {
@@ -61,12 +64,14 @@ public class ReleaseController {
         this.executionService = executionService;
     }
 
+    @Operation(summary = "查询版本列表")
     @GetMapping
     public R<List<ReleaseView>> list(@PathVariable String appId) {
         require(appId, DESIGN_PERMISSION);
         return R.ok(versions(appId));
     }
 
+    @Operation(summary = "执行发布预检")
     @GetMapping("/preflight")
     public R<ReleasePreflightService.PreflightReport> preflight(
             @PathVariable String appId,
@@ -76,6 +81,7 @@ public class ReleaseController {
         return R.ok(requirePreflightService().preflight(session(request).tenantId(), appId, canPublish));
     }
 
+    @Operation(summary = "创建发布任务")
     @PostMapping("/tasks")
     public R<ReleaseTaskView> start(
             @PathVariable String appId,
@@ -90,6 +96,7 @@ public class ReleaseController {
         return R.ok(ReleaseTaskView.of(task));
     }
 
+    @Operation(summary = "查询当前发布任务")
     @GetMapping("/tasks/current")
     public R<ReleaseTaskView> current(@PathVariable String appId) {
         require(appId, DESIGN_PERMISSION);
@@ -98,12 +105,14 @@ public class ReleaseController {
                 .orElse(null));
     }
 
+    @Operation(summary = "查询发布任务详情")
     @GetMapping("/tasks/{taskId}")
     public R<ReleaseTaskView> task(@PathVariable String appId, @PathVariable String taskId) {
         require(appId, DESIGN_PERMISSION);
         return R.ok(ReleaseTaskView.of(requireTask(appId, taskId)));
     }
 
+    @Operation(summary = "取消发布任务")
     @PostMapping("/tasks/{taskId}/cancel")
     public R<ReleaseTaskView> cancel(@PathVariable String appId, @PathVariable String taskId) {
         require(appId, PUBLISH_PERMISSION);
@@ -111,6 +120,7 @@ public class ReleaseController {
         return R.ok(ReleaseTaskView.of(requireExecutionService().cancel(taskId, operator())));
     }
 
+    @Operation(summary = "重试发布任务")
     @PostMapping("/tasks/{taskId}/retry")
     public R<ReleaseTaskView> retry(
             @PathVariable String appId,
@@ -124,6 +134,7 @@ public class ReleaseController {
         return R.ok(ReleaseTaskView.of(task));
     }
 
+    @Operation(summary = "预览回滚变更")
     @GetMapping("/{releaseVersion}/rollback-preview")
     public R<SchemaEvolutionService.RollbackPreview> rollbackPreview(
             @PathVariable String appId,
@@ -132,6 +143,7 @@ public class ReleaseController {
         return R.ok(evolutionService.rollbackPreview(appId, releaseVersion));
     }
 
+    @Operation(summary = "执行版本回滚")
     @PostMapping("/{releaseVersion}/rollback")
     public R<List<ReleaseView>> rollback(
             @PathVariable String appId,

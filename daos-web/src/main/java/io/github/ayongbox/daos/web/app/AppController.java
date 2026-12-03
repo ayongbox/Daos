@@ -9,6 +9,8 @@ import io.github.ayongbox.daos.runtime.app.AppHealthService;
 import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,6 +27,7 @@ import java.util.List;
 /**
  * 应用列表与创建。创建应用不接受未登录请求，也不依赖应用级权限（此时应用尚不存在）。
  */
+@Tag(name = "应用管理")
 @RestController
 @RequestMapping("/api/apps")
 public class AppController {
@@ -42,6 +45,7 @@ public class AppController {
         this.permissionChecker = permissionChecker;
     }
 
+    @Operation(summary = "查询应用列表")
     @GetMapping
     public R<List<AppSummary>> list() {
         return R.ok(appService.listDrafts().stream()
@@ -49,6 +53,7 @@ public class AppController {
                 .toList());
     }
 
+    @Operation(summary = "创建新应用")
     @PostMapping
     public R<AppSummary> create(@RequestBody CreateAppRequest body, HttpServletRequest request) {
         Session session = session(request);
@@ -58,6 +63,7 @@ public class AppController {
         return R.ok(AppSummary.of(app, appService.releaseInfo(app)));
     }
 
+    @Operation(summary = "删除指定应用")
     @DeleteMapping("/{appId}")
     public R<Void> delete(@PathVariable String appId) {
         if (!permissionChecker.hasPermission(appId, "app:delete")) {
@@ -71,6 +77,7 @@ public class AppController {
     /**
      * 应用设置：基本信息、存储与共享、配额占用、发布摘要与可选角色。
      */
+    @Operation(summary = "查询应用设置")
     @GetMapping("/{appId}/settings")
     public R<AppService.AppSettings> settings(
             @PathVariable String appId, HttpServletRequest request) {
@@ -79,6 +86,7 @@ public class AppController {
     }
 
     /** 保存应用设置，要求设计权限；返回落地后的草稿供前端同步。 */
+    @Operation(summary = "保存应用设置")
     @PutMapping("/{appId}/settings")
     public R<SchemaApp> saveSettings(
             @PathVariable String appId,
@@ -91,12 +99,14 @@ public class AppController {
     }
 
     /** 归档：应用中心隐藏、运行端只读，可恢复。 */
+    @Operation(summary = "归档指定应用")
     @PostMapping("/{appId}/archive")
     public R<SchemaApp> archive(@PathVariable String appId, HttpServletRequest request) {
         requirePermission(appId, "app:design");
         return R.ok(appService.archive(appId, session(request).username()));
     }
 
+    @Operation(summary = "恢复归档应用")
     @PostMapping("/{appId}/restore")
     public R<SchemaApp> restore(@PathVariable String appId, HttpServletRequest request) {
         requirePermission(appId, "app:design");
@@ -106,6 +116,7 @@ public class AppController {
     /**
      * 应用健康检查：未绑定数据源的页面、无效字段引用、未完成表单、权限问题与未发布改动。
      */
+    @Operation(summary = "应用健康检查")
     @GetMapping("/{appId}/health")
     public R<AppHealthService.AppHealthReport> health(
             @PathVariable String appId, HttpServletRequest request) {

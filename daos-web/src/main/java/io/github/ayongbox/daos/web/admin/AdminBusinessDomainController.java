@@ -4,6 +4,8 @@ import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.core.metadata.businessdomain.BusinessDomain;
 import io.github.ayongbox.daos.runtime.businessdomain.BusinessDomainAdminService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,6 +26,7 @@ import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 /**
  * 管理后台的业务域管理接口。业务域是租户级的，只要求登录，不做应用级权限校验。
  */
+@Tag(name = "业务域管理")
 @RestController
 @RequestMapping("/api/admin/business-domains")
 public class AdminBusinessDomainController {
@@ -34,6 +37,7 @@ public class AdminBusinessDomainController {
         this.businessDomainAdminService = Objects.requireNonNull(businessDomainAdminService);
     }
 
+    @Operation(summary = "查询业务域列表")
     @GetMapping
     public R<List<BusinessDomainView>> list(HttpServletRequest request) {
         Session session = session(request);
@@ -42,6 +46,7 @@ public class AdminBusinessDomainController {
                 .toList());
     }
 
+    @Operation(summary = "创建业务域")
     @PostMapping
     public R<BusinessDomainView> create(
             @RequestBody CreateBusinessDomainRequest body, HttpServletRequest request) {
@@ -52,6 +57,7 @@ public class AdminBusinessDomainController {
         return R.ok(BusinessDomainView.of(domain));
     }
 
+    @Operation(summary = "更新业务域")
     @PutMapping("/{code}")
     public R<BusinessDomainView> update(
             @PathVariable String code,
@@ -64,6 +70,7 @@ public class AdminBusinessDomainController {
         return R.ok(BusinessDomainView.of(domain));
     }
 
+    @Operation(summary = "删除业务域")
     @DeleteMapping("/{code}")
     public R<Void> delete(@PathVariable String code, HttpServletRequest request) {
         Session session = session(request);

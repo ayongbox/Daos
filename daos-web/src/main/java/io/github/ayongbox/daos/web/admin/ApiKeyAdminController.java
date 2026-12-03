@@ -6,6 +6,8 @@ import io.github.ayongbox.daos.core.metadata.identity.OrgMember;
 import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.runtime.apikey.ApiKey;
 import io.github.ayongbox.daos.runtime.apikey.ApiKeyAdminService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +26,7 @@ import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 /**
  * 开放 API 密钥管理。明文密钥只在创建与轮换响应中出现一次。
  */
+@Tag(name = "密钥管理")
 @RestController
 @RequestMapping("/api/admin/api-keys")
 public class ApiKeyAdminController {
@@ -55,6 +58,7 @@ public class ApiKeyAdminController {
         return member.username();
     }
 
+    @Operation(summary = "查询密钥列表")
     @GetMapping
     public R<List<ApiKeyView>> list(HttpServletRequest request) {
         Session session = session(request);
@@ -64,6 +68,7 @@ public class ApiKeyAdminController {
                 .toList());
     }
 
+    @Operation(summary = "创建密钥")
     @PostMapping
     public R<SecretResponse> create(
             @RequestBody CreateApiKeyRequest body, HttpServletRequest request) {
@@ -75,6 +80,7 @@ public class ApiKeyAdminController {
                 created.secret()));
     }
 
+    @Operation(summary = "轮换密钥")
     @PostMapping("/{id}/rotate")
     public R<SecretResponse> rotate(
             @PathVariable String id, HttpServletRequest request) {
@@ -86,6 +92,7 @@ public class ApiKeyAdminController {
                 rotated.secret()));
     }
 
+    @Operation(summary = "吊销密钥")
     @PostMapping("/{id}/revoke")
     public R<ApiKeyView> revoke(
             @PathVariable String id, HttpServletRequest request) {

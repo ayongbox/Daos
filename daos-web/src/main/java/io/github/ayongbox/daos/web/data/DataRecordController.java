@@ -22,6 +22,8 @@ import io.github.ayongbox.daos.runtime.relation.RelationService;
 import io.github.ayongbox.daos.runtime.subform.SubformService;
 import io.github.ayongbox.daos.web.auth.PermissionContextHolder;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,6 +44,7 @@ import java.util.Map;
  * 记录级数据接口。主体与租户一律取自登录会话，权限上下文由生效快照解析，
  * 请求参数无法篡改归属。
  */
+@Tag(name = "数据记录")
 @RestController
 @RequestMapping("/api/apps/{appId}/tables/{tableCode}/records")
 public class DataRecordController {
@@ -74,6 +77,7 @@ public class DataRecordController {
         this.appService = appService;
     }
 
+    @Operation(summary = "查询关联选项")
     @GetMapping("/relation-options")
     public R<List<RelationService.RelationOption>> relationOptions(
             @PathVariable String appId,
@@ -87,6 +91,7 @@ public class DataRecordController {
                 appId, tableCode, field, keyword, limit, context(servletRequest, appId)));
     }
 
+    @Operation(summary = "分页查询记录")
     @GetMapping
     public R<PageResult<Map<String, Object>>> query(
             @PathVariable String appId,
@@ -109,6 +114,7 @@ public class DataRecordController {
         return R.ok(PageResult.of(total, page.getCurrent(), page.getSize(), records));
     }
 
+    @Operation(summary = "创建数据记录")
     @PostMapping
     public R<Map<String, Object>> create(
             @PathVariable String appId,
@@ -124,6 +130,7 @@ public class DataRecordController {
         return R.ok(Map.of("id", id));
     }
 
+    @Operation(summary = "更新数据记录")
     @PutMapping("/{recordId}")
     public R<Map<String, Object>> update(
             @PathVariable String appId,
@@ -142,6 +149,7 @@ public class DataRecordController {
         return R.ok(Map.of("affected", affected));
     }
 
+    @Operation(summary = "删除数据记录")
     @DeleteMapping("/{recordId}")
     public R<Map<String, Object>> delete(
             @PathVariable String appId,

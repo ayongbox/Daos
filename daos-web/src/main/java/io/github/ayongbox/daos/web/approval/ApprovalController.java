@@ -8,6 +8,8 @@ import io.github.ayongbox.daos.runtime.approval.ApprovalService;
 import io.github.ayongbox.daos.runtime.approval.ApprovalTaskQueryService;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationException;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Locale;
 
 /** 审批实例、五动作与个人任务中心 REST。身份只从认证会话读取。 */
+@Tag(name = "审批处理")
 @RestController
 public class ApprovalController {
 
@@ -60,6 +63,7 @@ public class ApprovalController {
         }
     }
 
+    @Operation(summary = "发起审批流程")
     @PostMapping("/api/apps/{appId}/approval-instances")
     public R<ApprovalService.Detail> start(
             @PathVariable String appId,
@@ -68,6 +72,7 @@ public class ApprovalController {
         return R.ok(approvalService.start(session(servletRequest), appId, request.command()));
     }
 
+    @Operation(summary = "查看审批详情")
     @GetMapping("/api/apps/{appId}/approval-instances/{id}")
     public R<ApprovalService.Detail> detail(
             @PathVariable String appId,
@@ -76,6 +81,7 @@ public class ApprovalController {
         return R.ok(approvalService.detail(session(servletRequest), appId, id));
     }
 
+    @Operation(summary = "按记录查询审批")
     @GetMapping("/api/apps/{appId}/approval-instances/by-record")
     public R<ApprovalService.Detail> byRecord(
             @PathVariable String appId,
@@ -85,6 +91,7 @@ public class ApprovalController {
         return R.ok(approvalService.byRecord(session(servletRequest), appId, tableId, recordId).orElse(null));
     }
 
+    @Operation(summary = "同意审批请求")
     @PostMapping("/api/apps/{appId}/approval-instances/{id}/approve")
     public R<ApprovalService.Detail> approve(
             @PathVariable String appId, @PathVariable String id,
@@ -92,6 +99,7 @@ public class ApprovalController {
         return R.ok(approvalService.approve(session(servletRequest), appId, id, request.command(false)));
     }
 
+    @Operation(summary = "拒绝审批请求")
     @PostMapping("/api/apps/{appId}/approval-instances/{id}/reject")
     public R<ApprovalService.Detail> reject(
             @PathVariable String appId, @PathVariable String id,
@@ -99,6 +107,7 @@ public class ApprovalController {
         return R.ok(approvalService.reject(session(servletRequest), appId, id, request.command(true)));
     }
 
+    @Operation(summary = "转交审批任务")
     @PostMapping("/api/apps/{appId}/approval-instances/{id}/transfer")
     public R<ApprovalService.Detail> transfer(
             @PathVariable String appId, @PathVariable String id,
@@ -106,6 +115,7 @@ public class ApprovalController {
         return R.ok(approvalService.transfer(session(servletRequest), appId, id, request.command(false)));
     }
 
+    @Operation(summary = "加签审批任务")
     @PostMapping("/api/apps/{appId}/approval-instances/{id}/add-sign")
     public R<ApprovalService.Detail> addSign(
             @PathVariable String appId, @PathVariable String id,
@@ -113,6 +123,7 @@ public class ApprovalController {
         return R.ok(approvalService.addSign(session(servletRequest), appId, id, request.command(false)));
     }
 
+    @Operation(summary = "撤回审批流程")
     @PostMapping("/api/apps/{appId}/approval-instances/{id}/withdraw")
     public R<ApprovalService.Detail> withdraw(
             @PathVariable String appId, @PathVariable String id,
@@ -120,6 +131,7 @@ public class ApprovalController {
         return R.ok(approvalService.withdraw(session(servletRequest), appId, id, request.command(false)));
     }
 
+    @Operation(summary = "查询我的待办")
     @GetMapping("/api/my/approval-tasks")
     public R<ApprovalStore.TaskPage> myTasks(
             @RequestParam(defaultValue = "TODO") String box,
@@ -135,6 +147,7 @@ public class ApprovalController {
                 parse(ApprovalStore.DueFilter.class, due), current, size));
     }
 
+    @Operation(summary = "任务汇总统计")
     @GetMapping("/api/my/approval-tasks/summary")
     public R<ApprovalStore.TaskSummary> summary(HttpServletRequest servletRequest) {
         return R.ok(taskQueryService.summary(session(servletRequest)));

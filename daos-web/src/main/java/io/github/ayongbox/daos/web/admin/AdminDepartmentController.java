@@ -5,6 +5,8 @@ import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.core.metadata.identity.OrgDepartment;
 import io.github.ayongbox.daos.runtime.identity.IdentityAdminQueryService;
 import io.github.ayongbox.daos.runtime.identity.IdentityAdminService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,6 +27,7 @@ import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 /**
  * 管理后台的部门管理接口。组织数据是租户级的，只要求登录，不做应用级权限校验。
  */
+@Tag(name = "部门管理")
 @RestController
 @RequestMapping("/api/admin/departments")
 public class AdminDepartmentController {
@@ -39,6 +42,7 @@ public class AdminDepartmentController {
         this.identityAdminQueryService = Objects.requireNonNull(identityAdminQueryService);
     }
 
+    @Operation(summary = "查询部门列表")
     @GetMapping
     public R<List<DepartmentView>> list(HttpServletRequest request) {
         Session session = session(request);
@@ -47,6 +51,7 @@ public class AdminDepartmentController {
                 .toList());
     }
 
+    @Operation(summary = "创建部门")
     @PostMapping
     public R<DepartmentView> create(
             @RequestBody CreateDepartmentRequest body, HttpServletRequest request) {
@@ -56,6 +61,7 @@ public class AdminDepartmentController {
         return R.ok(DepartmentView.of(department));
     }
 
+    @Operation(summary = "更新部门")
     @PutMapping("/{id}")
     public R<DepartmentView> update(
             @PathVariable String id,
@@ -68,6 +74,7 @@ public class AdminDepartmentController {
         return R.ok(DepartmentView.of(department));
     }
 
+    @Operation(summary = "删除部门")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable String id, HttpServletRequest request) {
         Session session = session(request);

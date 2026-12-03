@@ -5,6 +5,8 @@ import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.runtime.tenant.AuthSettings;
 import io.github.ayongbox.daos.runtime.tenant.AuthSettingsService;
 import io.github.ayongbox.daos.runtime.tenant.AuthSettingsService.TestResult;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +26,7 @@ import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
  *
  * <p>响应永不包含明文 Client Secret，只返回是否已配置。</p>
  */
+@Tag(name = "认证设置")
 @RestController
 @RequestMapping("/api/admin/auth-settings")
 public class AuthSettingsAdminController {
@@ -36,6 +39,7 @@ public class AuthSettingsAdminController {
         this.authSettingsService = Objects.requireNonNull(authSettingsService);
     }
 
+    @Operation(summary = "获取认证设置")
     @GetMapping
     public R<AuthSettingsView> get(HttpServletRequest request) {
         Session session = session(request);
@@ -43,6 +47,7 @@ public class AuthSettingsAdminController {
                 authSettingsService.get(session.tenantId()), callbackUrl(request)));
     }
 
+    @Operation(summary = "更新认证设置")
     @PutMapping
     public R<AuthSettingsView> update(
             @RequestBody UpdateAuthSettingsRequest body, HttpServletRequest request) {
@@ -53,6 +58,7 @@ public class AuthSettingsAdminController {
         return R.ok(AuthSettingsView.of(updated, callbackUrl(request)));
     }
 
+    @Operation(summary = "测试认证连接")
     @PostMapping("/test")
     public R<TestResult> test(@RequestBody TestConnectionRequest body) {
         return R.ok(authSettingsService.testConnection(body.issuerUrl()));

@@ -10,6 +10,8 @@ import io.github.ayongbox.daos.runtime.app.AppService;
 import io.github.ayongbox.daos.runtime.file.FileDownloadTokens;
 import io.github.ayongbox.daos.runtime.file.FileService;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ContentDisposition;
@@ -34,6 +36,7 @@ import java.nio.charset.StandardCharsets;
  * 附件接口。上传、元数据、删除与会话下载要求应用级文件权限；
  * 签名下载只校验签名令牌，供浏览器直链与第三方回源。
  */
+@Tag(name = "文件管理")
 @RestController
 public class FileController {
 
@@ -57,6 +60,7 @@ public class FileController {
         this.appService = appService;
     }
 
+    @Operation(summary = "上传应用文件")
     @PostMapping(value = "/api/apps/{appId}/files",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public R<FileReference> upload(
@@ -76,6 +80,7 @@ public class FileController {
         }
     }
 
+    @Operation(summary = "查询文件元数据")
     @GetMapping("/api/apps/{appId}/files/{fileId}")
     public R<FileReference> metadata(
             @PathVariable String appId,
@@ -86,6 +91,7 @@ public class FileController {
         return R.ok(fileService.require(session.tenantId(), appId, fileId).reference());
     }
 
+    @Operation(summary = "生成签名下载链接")
     @PostMapping("/api/apps/{appId}/files/{fileId}/signed-url")
     public R<FileDownloadLink> signedUrl(
             @PathVariable String appId,
@@ -96,6 +102,7 @@ public class FileController {
         return R.ok(fileService.signedLink(session.tenantId(), appId, fileId));
     }
 
+    @Operation(summary = "下载文件内容")
     @GetMapping("/api/apps/{appId}/files/{fileId}/content")
     public ResponseEntity<StreamingResponseBody> content(
             @PathVariable String appId,
@@ -107,6 +114,7 @@ public class FileController {
         return stream(file, fileService.open(session.tenantId(), appId, fileId));
     }
 
+    @Operation(summary = "删除应用文件")
     @DeleteMapping("/api/apps/{appId}/files/{fileId}")
     public R<Void> delete(
             @PathVariable String appId,
@@ -122,6 +130,7 @@ public class FileController {
     /**
      * 签名下载入口，不依赖登录会话。
      */
+    @Operation(summary = "签名下载文件")
     @GetMapping("/api/files/download")
     public ResponseEntity<StreamingResponseBody> downloadByToken(@RequestParam String token) {
         FileDownloadTokens.Payload payload = downloadTokens.verify(token);

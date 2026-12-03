@@ -6,6 +6,8 @@ import io.github.ayongbox.daos.core.common.Ids;
 import io.github.ayongbox.daos.core.metadata.dictionary.DictionaryItem;
 import io.github.ayongbox.daos.core.metadata.dictionary.SchemaDictionary;
 import io.github.ayongbox.daos.runtime.dictionary.DictionaryAdminService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,6 +28,7 @@ import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
  * 管理后台的字典管理接口。字典按应用隔离，权限码体系没有对应的管理动作，与
  * AppController.list 一致只要求登录。
  */
+@Tag(name = "字典管理")
 @RestController
 @RequestMapping("/api/apps/{appId}/dictionaries")
 public class DictionaryAdminController {
@@ -36,6 +39,7 @@ public class DictionaryAdminController {
         this.dictionaryAdminService = Objects.requireNonNull(dictionaryAdminService);
     }
 
+    @Operation(summary = "查询字典列表")
     @GetMapping
     public R<List<DictionaryView>> list(@PathVariable String appId) {
         return R.ok(dictionaryAdminService.list(appId).stream()
@@ -43,6 +47,7 @@ public class DictionaryAdminController {
                 .toList());
     }
 
+    @Operation(summary = "创建或更新字典")
     @PutMapping("/{code}")
     public R<DictionaryView> upsert(
             @PathVariable String appId,
@@ -59,6 +64,7 @@ public class DictionaryAdminController {
         return R.ok(DictionaryView.of(dictionary));
     }
 
+    @Operation(summary = "删除应用字典")
     @DeleteMapping("/{code}")
     public R<Void> delete(
             @PathVariable String appId, @PathVariable String code, HttpServletRequest request) {

@@ -11,6 +11,8 @@ import io.github.ayongbox.daos.runtime.identity.SessionPermissionService;
 import io.github.ayongbox.daos.runtime.subform.SubformService;
 import io.github.ayongbox.daos.web.auth.PermissionContextHolder;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,6 +34,7 @@ import java.util.Map;
  * <p>主体与租户始终来自登录会话；主表与子表分别走各自的权限裁决，
  * 任一子表无权时整体事务回滚。</p>
  */
+@Tag(name = "表单记录")
 @RestController
 @RequestMapping("/api/apps/{appId}/forms/{formCode}/records")
 public class FormRecordController {
@@ -52,6 +55,7 @@ public class FormRecordController {
         this.appService = appService;
     }
 
+    @Operation(summary = "创建表单记录")
     @PostMapping
     public R<Map<String, Object>> create(
             @PathVariable String appId,
@@ -69,6 +73,7 @@ public class FormRecordController {
         return R.ok(Map.of("id", id));
     }
 
+    @Operation(summary = "获取表单记录")
     @GetMapping("/{recordId}")
     public R<SubformService.FormRecord> get(
             @PathVariable String appId,
@@ -80,6 +85,7 @@ public class FormRecordController {
                 appId, formCode, recordId, context(servletRequest, appId)));
     }
 
+    @Operation(summary = "更新表单记录")
     @PutMapping("/{recordId}")
     public R<Map<String, Object>> update(
             @PathVariable String appId,
@@ -100,6 +106,7 @@ public class FormRecordController {
         return R.ok(Map.of("affected", affected));
     }
 
+    @Operation(summary = "删除表单记录")
     @DeleteMapping("/{recordId}")
     public R<Map<String, Object>> delete(
             @PathVariable String appId,

@@ -14,6 +14,8 @@ import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.runtime.identity.SessionPermissionService;
 import io.github.ayongbox.daos.web.auth.PermissionContextHolder;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ContentDisposition;
@@ -36,6 +38,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** 合同记录附件、不可变版本与安全内容预览接口。 */
+@Tag(name = "记录附件")
 @RestController
 public class RecordAttachmentController {
 
@@ -55,6 +58,7 @@ public class RecordAttachmentController {
         this.appService = appService;
     }
 
+    @Operation(summary = "查询记录附件")
     @GetMapping("/api/apps/{appId}/records/{tableId}/{recordId}/attachments")
     public R<List<AttachmentView>> list(
             @PathVariable String appId,
@@ -66,6 +70,7 @@ public class RecordAttachmentController {
                 appId, tableId, recordId, context(request, appId)));
     }
 
+    @Operation(summary = "上传记录附件")
     @PostMapping(
             value = "/api/apps/{appId}/records/{tableId}/{recordId}/attachments",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -88,6 +93,7 @@ public class RecordAttachmentController {
         }
     }
 
+    @Operation(summary = "新增附件版本")
     @PostMapping(
             value = "/api/apps/{appId}/attachments/{attachmentId}/versions",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -111,6 +117,7 @@ public class RecordAttachmentController {
         }
     }
 
+    @Operation(summary = "获取附件内容")
     @GetMapping("/api/apps/{appId}/attachments/{attachmentId}/content")
     public ResponseEntity<StreamingResponseBody> content(
             @PathVariable String appId,

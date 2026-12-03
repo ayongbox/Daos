@@ -5,6 +5,8 @@ import io.github.ayongbox.baseon.core.secure.PermissionChecker;
 import io.github.ayongbox.daos.runtime.identity.AccessDeniedException;
 import io.github.ayongbox.daos.runtime.menu.MenuService;
 import io.github.ayongbox.daos.runtime.menu.MenuService.MenuSummary;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +18,7 @@ import java.util.List;
 /**
  * 应用菜单运行时接口。菜单随应用发布，只返回生效快照中的可见项。
  */
+@Tag(name = "菜单")
 @RestController
 @RequestMapping("/api/apps/{appId}/menus")
 public class MenuController {
@@ -30,6 +33,7 @@ public class MenuController {
         this.permissionChecker = permissionChecker;
     }
 
+    @Operation(summary = "查询菜单列表")
     @GetMapping
     public R<List<MenuSummary>> list(@PathVariable String appId) {
         if (!permissionChecker.hasPermission(appId, VIEW_PERMISSION)) {

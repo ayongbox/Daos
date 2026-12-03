@@ -6,6 +6,8 @@ import io.github.ayongbox.daos.core.spi.IdentityStore;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationException;
 import io.github.ayongbox.daos.runtime.auth.AuthenticationService;
 import io.github.ayongbox.daos.web.support.BearerTokens;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.Objects;
 
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 登录、登出与当前会话查询。
  */
+@Tag(name = "登录与会话")
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -47,6 +50,7 @@ public class AuthController {
                 .orElse(session.username());
     }
 
+    @Operation(summary = "账号密码登录")
     @PostMapping("/login")
     public R<LoginResponse> login(@RequestBody LoginRequest body, HttpServletRequest request) {
         requireText(body.tenantId(), "tenantId");
@@ -61,6 +65,7 @@ public class AuthController {
                 result.token(), session.tenantId(), session.subjectId(), session.expiresAt()));
     }
 
+    @Operation(summary = "退出当前登录")
     @PostMapping("/logout")
     public R<Void> logout(HttpServletRequest request) {
         String token = BearerTokens.resolve(request)
@@ -69,6 +74,7 @@ public class AuthController {
         return R.ok();
     }
 
+    @Operation(summary = "查询当前会话")
     @GetMapping("/me")
     public R<SessionView> me(HttpServletRequest request) {
         Session session = (Session) request.getAttribute(SessionAuthInterceptor.SESSION_ATTRIBUTE);

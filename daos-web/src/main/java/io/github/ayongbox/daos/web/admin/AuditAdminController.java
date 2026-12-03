@@ -5,6 +5,8 @@ import io.github.ayongbox.daos.core.audit.AuditEvent;
 import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.runtime.audit.AuditQueryService;
 import io.github.ayongbox.daos.runtime.identity.IdentityAdminQueryService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
@@ -27,6 +29,7 @@ import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 /**
  * 审计日志查询与导出。操作人显示名按组织成员补齐。
  */
+@Tag(name = "审计日志")
 @RestController
 @RequestMapping("/api/admin/audit-events")
 public class AuditAdminController {
@@ -41,6 +44,7 @@ public class AuditAdminController {
         this.identityAdminQueryService = Objects.requireNonNull(identityAdminQueryService);
     }
 
+    @Operation(summary = "查询审计日志")
     @GetMapping
     public R<PageView> list(
             @RequestParam(required = false) String subjectId,
@@ -62,6 +66,7 @@ public class AuditAdminController {
                 page.records().stream().map(event -> AuditEventView.of(event, names)).toList()));
     }
 
+    @Operation(summary = "导出审计日志")
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(
             @RequestParam(required = false) String subjectId,

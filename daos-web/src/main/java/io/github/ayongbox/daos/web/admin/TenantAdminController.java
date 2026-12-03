@@ -4,6 +4,8 @@ import io.github.ayongbox.baseon.core.model.R;
 import io.github.ayongbox.daos.core.auth.Session;
 import io.github.ayongbox.daos.runtime.tenant.TenantSettings;
 import io.github.ayongbox.daos.runtime.tenant.TenantSettingsService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +22,7 @@ import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 /**
  * 租户设置。租户标识只读，名称、时区与默认语言可维护。
  */
+@Tag(name = "租户设置")
 @RestController
 @RequestMapping("/api/admin/tenant")
 public class TenantAdminController {
@@ -30,12 +33,14 @@ public class TenantAdminController {
         this.tenantSettingsService = Objects.requireNonNull(tenantSettingsService);
     }
 
+    @Operation(summary = "获取租户设置")
     @GetMapping
     public R<TenantView> get(HttpServletRequest request) {
         Session session = session(request);
         return R.ok(TenantView.of(tenantSettingsService.get(session.tenantId())));
     }
 
+    @Operation(summary = "更新租户设置")
     @PutMapping
     public R<TenantView> update(
             @RequestBody UpdateTenantRequest body, HttpServletRequest request) {

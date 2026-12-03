@@ -17,6 +17,8 @@ import io.github.ayongbox.daos.runtime.view.ViewService.ViewPage;
 import io.github.ayongbox.daos.runtime.view.ViewService.ViewSummary;
 import io.github.ayongbox.daos.web.auth.PermissionContextHolder;
 import io.github.ayongbox.daos.web.auth.SessionAuthInterceptor;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +35,7 @@ import java.util.Map;
 /**
  * 视图运行时接口。只读取生效快照，草稿中的视图配置发布后才可见。
  */
+@Tag(name = "视图")
 @RestController
 @RequestMapping("/api/apps/{appId}/views")
 public class ViewController {
@@ -53,12 +56,14 @@ public class ViewController {
         this.permissionChecker = permissionChecker;
     }
 
+    @Operation(summary = "查询视图列表")
     @GetMapping
     public R<List<ViewSummary>> list(@PathVariable String appId) {
         require(appId, VIEW_PERMISSION);
         return R.ok(viewService.listViews(appId));
     }
 
+    @Operation(summary = "渲染视图配置")
     @GetMapping("/{viewCode}")
     public R<ViewDetail> render(
             @PathVariable String appId,
@@ -69,6 +74,7 @@ public class ViewController {
                 appId, viewCode, context(servletRequest, appId)));
     }
 
+    @Operation(summary = "查询视图记录")
     @PostMapping("/{viewCode}/records/query")
     public R<ViewPage> queryRecords(
             @PathVariable String appId,
@@ -80,6 +86,7 @@ public class ViewController {
                 appId, viewCode, query, context(servletRequest, appId)));
     }
 
+    @Operation(summary = "查询汇总数据")
     @PostMapping("/{viewCode}/summary/query")
     public R<Map<String, Object>> querySummary(
             @PathVariable String appId,
@@ -91,6 +98,7 @@ public class ViewController {
                 appId, viewCode, query, context(servletRequest, appId)));
     }
 
+    @Operation(summary = "查询看板分组")
     @PostMapping("/{viewCode}/board/groups")
     public R<BoardGroupPage> boardGroups(
             @PathVariable String appId,
@@ -102,6 +110,7 @@ public class ViewController {
                 appId, viewCode, query, context(servletRequest, appId)));
     }
 
+    @Operation(summary = "查询看板卡片")
     @PostMapping("/{viewCode}/board/cards")
     public R<ViewPage> boardCards(
             @PathVariable String appId,
@@ -116,6 +125,7 @@ public class ViewController {
                 appId, viewCode, actual.groupValue(), actual.query(), context(servletRequest, appId)));
     }
 
+    @Operation(summary = "分页查询视图记录")
     @GetMapping("/{viewCode}/records")
     public R<ViewPage> records(
             @PathVariable String appId,
@@ -127,6 +137,7 @@ public class ViewController {
         return R.ok(viewService.query(appId, viewCode, current, size, context(servletRequest, appId)));
     }
 
+    @Operation(summary = "查询视图汇总")
     @GetMapping("/{viewCode}/summary")
     public R<Map<String, Object>> summary(
             @PathVariable String appId,
@@ -136,6 +147,7 @@ public class ViewController {
         return R.ok(viewService.summary(appId, viewCode, context(servletRequest, appId)));
     }
 
+    @Operation(summary = "查询聚合数据")
     @GetMapping("/{viewCode}/aggregate")
     public R<ViewAggregatePage> aggregate(
             @PathVariable String appId,

@@ -7,6 +7,8 @@ import io.github.ayongbox.daos.core.metadata.identity.OrgDepartment;
 import io.github.ayongbox.daos.core.metadata.identity.OrgMember;
 import io.github.ayongbox.daos.runtime.identity.IdentityAdminQueryService;
 import io.github.ayongbox.daos.runtime.identity.IdentityAdminService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +29,7 @@ import static io.github.ayongbox.daos.web.auth.AdminSessions.session;
 /**
  * 管理后台的成员管理接口。只要求登录；创建与改密会同步维护登录账号。
  */
+@Tag(name = "成员管理")
 @RestController
 @RequestMapping("/api/admin/members")
 public class AdminMemberController {
@@ -41,6 +44,7 @@ public class AdminMemberController {
         this.identityAdminQueryService = Objects.requireNonNull(identityAdminQueryService);
     }
 
+    @Operation(summary = "查询成员列表")
     @GetMapping
     public R<List<MemberView>> list(HttpServletRequest request) {
         Session session = session(request);
@@ -49,6 +53,7 @@ public class AdminMemberController {
                 .toList());
     }
 
+    @Operation(summary = "创建成员")
     @PostMapping
     public R<MemberView> create(@RequestBody CreateMemberRequest body, HttpServletRequest request) {
         Session session = session(request);
@@ -61,6 +66,7 @@ public class AdminMemberController {
                         identityAdminQueryService.rolesOf(session.tenantId(), member.id()))));
     }
 
+    @Operation(summary = "更新成员")
     @PutMapping("/{id}")
     public R<MemberView> update(
             @PathVariable String id,
