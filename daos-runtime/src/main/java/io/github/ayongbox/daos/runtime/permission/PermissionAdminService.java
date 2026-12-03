@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 应用级权限管理。角色与成员的绑定仍走身份仓储，资源动作矩阵、数据范围与字段掩码
@@ -421,11 +422,6 @@ public final class PermissionAdminService {
         return Instant.now(clock).toString();
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " 不能为空");
-        }
-    }
 
     public record Snapshot(
             String appId,

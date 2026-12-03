@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 登录、登出与当前会话查询。
@@ -84,9 +85,4 @@ public class AuthController {
         return R.ok(SessionView.of(session, resolveDisplayName(session)));
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " 不能为空");
-        }
-    }
 }

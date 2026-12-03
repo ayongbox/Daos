@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 字典管理。应用级字典的查询、覆盖写入与软删除，编码在应用内唯一。
@@ -92,9 +93,4 @@ public final class DictionaryAdminService {
         return Instant.now(clock).toString();
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " 不能为空");
-        }
-    }
 }

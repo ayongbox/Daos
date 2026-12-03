@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 授权管理。组织、成员、角色与绑定的写入入口，所有变更按租户隔离并校验引用完整性。
@@ -413,9 +414,4 @@ public final class IdentityAdminService {
         return Instant.now(clock).toString();
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " 不能为空");
-        }
-    }
 }

@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 开放 API 密钥管理。明文密钥只返回一次，仓储仅保留摘要。
@@ -126,12 +127,6 @@ public final class ApiKeyAdminService {
         }
     }
 
-    private static String requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " 不能为空");
-        }
-        return value.trim();
-    }
 
     private void record(
             String tenantId, String operator, AuditAction action,

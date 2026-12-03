@@ -23,6 +23,7 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 登录与会话服务。负责本地账号校验、会话签发与登出，并写入登录/登出审计。
@@ -176,11 +177,6 @@ public final class AuthenticationService {
         }
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " 不能为空");
-        }
-    }
 
     public record LoginResult(String token, Session session) {
     }

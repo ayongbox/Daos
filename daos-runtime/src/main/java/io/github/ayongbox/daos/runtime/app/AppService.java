@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 应用草稿管理。创建应用时同时建立「应用所有者」角色与设计/发布权限，并绑定创建人，
@@ -424,9 +425,4 @@ public final class AppService {
         }
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + "不能为空");
-        }
-    }
 }

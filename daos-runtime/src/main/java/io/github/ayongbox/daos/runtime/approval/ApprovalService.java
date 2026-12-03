@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /** 内置单活动任务审批状态机。所有写动作在 DataAccessFacade 事务中完成。 */
 public final class ApprovalService {
@@ -498,10 +499,7 @@ public final class ApprovalService {
     }
 
     private static String requiredText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + "不能为空");
-        }
-        return limit(value.trim(), 2000, name);
+        return limit(requireText(value, name), 2000, name);
     }
 
     private static String limit(String value, int max, String name) {

@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 业务域管理。租户级业务域的查询、创建、更新与软删除，编码在租户内唯一且创建后不可修改。
@@ -114,9 +115,4 @@ public final class BusinessDomainAdminService {
         return Instant.now(clock).toString();
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " 不能为空");
-        }
-    }
 }

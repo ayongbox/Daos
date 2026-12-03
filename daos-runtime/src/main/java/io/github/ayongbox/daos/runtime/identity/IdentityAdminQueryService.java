@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 授权查询。管理端列表读取入口，只读不写；成员列表附带所属部门名称便于展示。
@@ -82,11 +83,6 @@ public final class IdentityAdminQueryService {
                 .toList();
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + " 不能为空");
-        }
-    }
 
     /**
      * 成员行，携带所属部门名称与启用角色名称。

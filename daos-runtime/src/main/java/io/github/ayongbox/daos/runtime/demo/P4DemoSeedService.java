@@ -82,6 +82,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import static io.github.ayongbox.daos.runtime.support.Guard.requireText;
 
 /**
  * 仅由开发环境 ApplicationRunner 调用的 P4 真实示例。所有业务写入都经过运行态服务，
@@ -766,9 +767,4 @@ public final class P4DemoSeedService {
         }
     }
 
-    private static void requireText(String value, String name) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(name + "不能为空");
-        }
-    }
 }
