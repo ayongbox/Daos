@@ -106,6 +106,7 @@ ui-style-guide.md 的令牌表（飞书色系）**大面积与新 token 冲突**
 | 8 | 联动 UI 与模型脱节 | schema-v1.ts:396-406 支持 `when[]` + AND/OR 多条件，但 FormDesigner.tsx:504-505、:1185 只编辑 `when[0]`，文案自认「一个条件一个动作」（:1170） |
 | 9 | 风格文档过期 | ui-style-guide.md 令牌表整表与 @daos/ui 冲突（见 §2），且 #1677ff 禁用项等验收口径未落到检查脚本（frontend/tooling/scripts/check-forbidden-tokens.mjs 除外，未覆盖色值差异） |
 | 10 | TODO/FIXME | 全仓 0 处；缺口全部靠 ready:false 或注释表达，无显式债单 |
+| 11 | 7 张平台表缺 `tenant_id`，与「数据模型始终带 tenant_id」承诺（features.md F01-01、overview.md、ADR 0002）不符 | DAOS_APP / SNAPSHOT / ACTIVE_SNAPSHOT / MIGRATION / RELEASE_TASK / DICTIONARY / SESSION 无该列（JdbcStoreSchema.java）；app 列表未按租户过滤（key-flows.md:184 已登记待办）。Plus 多租户落地前需补列并接入过滤，加列为兼容变更 |
 
 ## 5. 对照路线图现状与缺口表
 
